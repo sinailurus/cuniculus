@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuniculus 使用条款</title>
+<style>
+  body { margin:0; padding:24px; max-width:760px; margin-inline:auto; background:#FFFFFF; color:#1A2029;
+         font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  h1 { font-size:22px; } h2 { font-size:17px; margin-top:28px; }
+  code { background:#F4F5F7; padding:1px 5px; border-radius:4px; font-size:13.5px; }
+  a { color:#E06A12; text-decoration:none; }
+  .foot { margin-top:36px; padding-top:14px; border-top:1px solid #E5E7EB; font-size:13px; color:#6B7280; }
+  .topbar { position:sticky; top:0; z-index:2; max-width:760px; margin:-24px -24px 20px;
+            padding:12px 24px; background:#FFFFFF; border-bottom:1px solid #E5E7EB; }
+  .topbar .back { color:#E06A12; font-size:15px; cursor:pointer; background:none; border:none;
+                  padding:4px 0; font-family:inherit; }
+  .goback-btn { display:block; width:100%; margin:28px 0 6px; padding:13px; border:none; border-radius:10px;
+                background:#E06A12; color:#FFFFFF; font-size:15px; font-family:inherit; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="topbar"><button class="back" onclick="goBack()">‹ 返回 Cuniculus</button></div>
+<h1>Cuniculus 使用条款</h1>
+<p class="foot" style="margin-top:4px">更新日期：2026-12-03 · 适用版本：0.1.0 及以上</p>
+
+<h2>一、许可与授权</h2>
+<p>Cuniculus 依据 <a href="https://github.com/sinailurus/cuniculus/blob/main/LICENSE" target="_blank" rel="noopener">PolyForm Noncommercial License 1.0.0</a> 开源发布：个人与非商业用途可自由使用、修改与分发；商业用途需另行获得作者授权。内嵌的 frp 客户端 frpc 为独立开源项目（Apache License 2.0），其授权与免责条款见仓库 THIRD_PARTY.md。</p>
+
+<h2>二、与 frp 的关系</h2>
+<p>Cuniculus 是独立的第三方管理工具，与 fatedier（frp 原作者）及其他 frp 衍生项目无隶属或背书关系。frp 及相关标志为其原作者的商标。使用本程序需要你自备 VPS 并自行部署 frps 服务端；你的 VPS 服务条款与穿透流量的合规性由你自己负责。</p>
+
+<h2>三、按现状提供</h2>
+<p>本程序按「现状」提供，不附带任何明示或默示的担保。作者不保证程序无缺陷、隧道连接持续可用、或与 frp 各版本的 admin 接口兼容性永不变化。使用本程序所产生的任何直接或间接损失（包括但不限于服务中断、数据丢失、端口暴露引发的安全问题），由使用者自行承担。</p>
+
+<h2>四、使用者的责任</h2>
+<ul>
+<li>设置强度足够的访问密码：面板一旦可被局域网外访问，密码是你唯一的登录防线。</li>
+<li>妥善保管 frps 认证 token：token 泄露等于把你的 VPS 端口白名单交给别人。</li>
+<li>收紧 frps 的 allowPorts 白名单：只放行实际需要的远程端口。</li>
+<li>确保通过隧道发布的内容与服务的合法性：隧道指向的服务由你自己提供，其合规性由你负责；不得用于绕过所在地区法律法规的目的。</li>
+<li>遵守所在地区法律法规及你的 VPS 服务商条款。</li>
+</ul>
+
+<h2>五、登录密码的存储与恢复</h2>
+<ul>
+<li>面板密码以加盐哈希（PBKDF2）保存在本机数据目录，明文不落库、不上传到任何第三方。</li>
+<li>忘记面板密码时无法在线找回。恢复依赖部署侧的一次性重置开关（环境变量 <code>AUTH_PASSWORD_RESET=1</code>），需要你能实际接触部署主机；隧道与设置数据在重置后保留。</li>
+</ul>
+
+<h2>六、责任限制</h2>
+<p>在适用法律允许的最大范围内，作者不对因使用或无法使用本程序而产生的任何损害承担责任。适用法律强制规定的除外。</p>
+
+<div class="foot">Cuniculus · Copyright (c) 2026 sinailurus · 本页不设任何推广或统计组件。</div>
+<button class="goback-btn" onclick="goBack()">‹ 返回 Cuniculus</button>
+<script>
+function goBack() { location.replace("/#sett-about"); }
+</script>
+</body>
+</html>

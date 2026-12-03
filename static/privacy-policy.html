@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuniculus 隐私政策</title>
+<style>
+  body { margin:0; padding:24px; max-width:760px; margin-inline:auto; background:#FFFFFF; color:#1A2029;
+         font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  h1 { font-size:22px; } h2 { font-size:17px; margin-top:28px; }
+  code { background:#F4F5F7; padding:1px 5px; border-radius:4px; font-size:13.5px; }
+  a { color:#E06A12; text-decoration:none; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:13.5px; }
+  th, td { border:1px solid #E5E7EB; padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:#F4F5F7; }
+  .foot { margin-top:36px; padding-top:14px; border-top:1px solid #E5E7EB; font-size:13px; color:#6B7280; }
+  .topbar { position:sticky; top:0; z-index:2; max-width:760px; margin:-24px -24px 20px;
+            padding:12px 24px; background:#FFFFFF; border-bottom:1px solid #E5E7EB; }
+  .topbar .back { color:#E06A12; font-size:15px; cursor:pointer; background:none; border:none;
+                  padding:4px 0; font-family:inherit; }
+  .goback-btn { display:block; width:100%; margin:28px 0 6px; padding:13px; border:none; border-radius:10px;
+                background:#E06A12; color:#FFFFFF; font-size:15px; font-family:inherit; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="topbar"><button class="back" onclick="goBack()">‹ 返回 Cuniculus</button></div>
+<h1>Cuniculus 隐私政策</h1>
+<p class="foot" style="margin-top:4px">更新日期：2026-12-03 · 适用版本：0.1.0 及以上</p>
+
+<p>Cuniculus 是完全自部署的 frp 穿透管理面板：程序运行在你自己的 NAS / 服务器上，开发者的服务器上没有任何与本项目相关的服务。本政策按本程序代码的实际行为如实描述数据处理方式，逐条可对照开源代码验证。</p>
+
+<h2>一、我们收集什么：什么都不收集</h2>
+<p>本项目没有任何遥测、统计、崩溃上报或用户账号体系。程序不会向你或向开发者发送任何使用数据。</p>
+
+<h2>二、保存在你本地的数据</h2>
+<p>以下数据全部保存在你部署时指定的数据目录（容器内 <code>/data</code>，对应你挂载的本地文件夹），不离开你的机器：</p>
+<table>
+<tr><th>数据</th><th>说明</th><th>保护方式</th></tr>
+<tr><td>访问密码</td><td>部署时通过环境变量设置，或在面板设置页修改后以哈希保存，用于登录面板</td><td>环境变量或本机加盐哈希（PBKDF2），明文不落库</td></tr>
+<tr><td>会话签名密钥（<code>secret.key</code>）</td><td>首次启动时本地随机生成，用于登录 Cookie 签名</td><td>文件权限 0600</td></tr>
+<tr><td>frps 认证 token 与连接设置</td><td>你在连接页填入的 VPS 地址、端口、token 与 admin 凭据，用于渲染 frpc 配置</td><td>存于本地数据库 <code>cuniculus.db</code>。数据库只在本机数据目录中，面板接口对 token 做打码回显，不写入日志</td></tr>
+<tr><td>隧道记录</td><td>你在界面上创建的隧道清单（名称、协议、端口、备注）</td><td>存于本地数据库 <code>cuniculus.db</code></td></tr>
+<tr><td>frpc 配置与日志</td><td>程序渲染生成的 <code>frpc.toml</code> 与 frpc 子进程的运行日志</td><td>存于数据目录，日志按天轮转，仅保留 3 天</td></tr>
+<tr><td>背景图（如已上传）</td><td>外观设置中上传的自定义背景图</td><td>存于数据目录 <code>bg/</code>，仅本机访问接口可读取</td></tr>
+</table>
+<p>登录错误次数限制（连续 5 次失败锁定 15 分钟）所需的客户端 IP 与失败计数仅保存在程序内存中，重启即清空，不持久化、不用于任何其他目的。</p>
+
+<h2>三、程序与外部的通信</h2>
+<p>仅在以下情形发生，均由你的操作触发：</p>
+<ul>
+<li><strong>你自己的 VPS（frps 端口）</strong>：frpc 子进程与你部署的 frps 服务端建立穿透连接，你的内网服务流量经你的 VPS 转发。这条链路是你自己搭建的服务，数据不经过任何第三方基础设施。</li>
+<li><strong>github.com（仅构建镜像时）</strong>：构建 Docker 镜像的过程中从 GitHub 下载 frp 官方二进制，运行时不发生。</li>
+</ul>
+<p>除上述外，程序不存在其他出站连接。</p>
+
+<h2>四、备份与删除</h2>
+<p>所有数据（数据库、配置、日志、背景图）都在同一个数据目录：删除该目录即彻底删除全部数据，无需额外操作。本项目暂不提供导出备份功能（规划中）。</p>
+
+<h2>五、政策更新</h2>
+<p>功能变化可能导致本政策更新，更新后的版本会随代码发布，并在页面顶部标注更新日期与适用版本。</p>
+
+<div class="foot">Cuniculus · Copyright (c) 2026 sinailurus · 本页不设任何推广或统计组件。</div>
+<button class="goback-btn" onclick="goBack()">‹ 返回 Cuniculus</button>
+<script>
+function goBack() { location.replace("/#sett-about"); }
+</script>
+</body>
+</html>

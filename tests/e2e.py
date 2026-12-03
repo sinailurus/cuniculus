@@ -294,6 +294,58 @@ def t_password_form(page):
     expect(page.locator("#pwd-save")).to_be_visible()
 
 
+@step("外观 API：色值/遮罩校验与背景图上传读取")
+def t_appearance_api(page):
+    r = page.request.put(f"{BASE}/api/appearance", data={"theme_color": "#7C4FE0"})
+    assert r.ok, f"合法色值应 200：{r.status} {r.text()}"
+    s = page.request.get(f"{BASE}/api/appearance").json()
+    assert s["theme_color"] == "#7C4FE0"
+    r = page.request.put(f"{BASE}/api/appearance", data={"theme_color": "red"})
+    assert r.status == 400, "非法色值应 400"
+    r = page.request.put(f"{BASE}/api/appearance", data={"bg_mask": "90"})
+    assert r.status == 400, "遮罩超范围应 400"
+    tiny = ("/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRof"
+            "Hh0aHBwcJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAAB"
+            "AAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==")
+    r = page.request.post(f"{BASE}/api/appearance/upload-bg", data={
+        "scope": "main", "data": "data:image/jpeg;base64," + tiny})
+    assert r.ok, f"上传应 200：{r.status} {r.text()}"
+    assert page.request.get(f"{BASE}/api/appearance").json()["has_custom_bg"] is True
+    img = page.request.get(f"{BASE}/api/bg-image/main")
+    assert img.status == 200 and img.headers["content-type"] == "image/jpeg"
+    r = page.request.put(f"{BASE}/api/appearance", data={"bg_preset": ""})
+    assert r.ok, "清除背景取值应 200"
+
+
+@step("外观 UI：色板切换联动主题变量并保存")
+def t_appearance_ui(page):
+    page.click('.nav-btn[data-view="settings"]')
+    expect(page.locator("#theme-swatches .sw")).to_have_count(5)
+    # 点紫色色块 → :root 的 --accent 立即变化
+    page.click('#theme-swatches .sw[data-color="#7C4FE0"]')
+    accent = page.evaluate(
+        "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
+    assert accent.upper() == "#7C4FE0", f"主题变量应联动：{accent}"
+    page.click("#appearance-save")
+    expect(page.locator("#appearance-msg")).to_contain_text("已保存")
+    # 恢复默认主题色，避免影响后续/其他环境
+    page.click("#btn-theme-reset")
+    page.click("#appearance-save")
+    shot(page, "07_appearance.png")
+
+
+@step("关于块合规三行与自托管页面可达")
+def t_about_pages(page):
+    page.click('.nav-btn[data-view="settings"]')
+    for name in ("隐私政策", "使用条款", "许可证 · PolyForm NC 1.0.0"):
+        expect(page.locator(".about-row", has_text=name.split(" · ")[0])).to_be_visible()
+    for path, marker in (("/assets/privacy-policy.html", "Cuniculus 隐私政策"),
+                         ("/assets/terms.html", "Cuniculus 使用条款")):
+        resp = page.request.get(f"{BASE}{path}")
+        assert resp.ok, f"{path} 应 200"
+        assert marker in resp.text(), f"{path} 内容异常"
+
+
 def main():
     t0 = time.time()
     with sync_playwright() as p:
@@ -305,7 +357,8 @@ def main():
                    t_api_create_udp, t_dup_port, t_config_preview, t_help,
                    t_frps_guide, t_logs,
                    t_edit, t_toggle_off, t_delete, t_about, t_logout,
-                   t_api_guard, t_password_flow, t_password_form):
+                   t_api_guard, t_password_flow, t_password_form,
+                   t_appearance_api, t_appearance_ui, t_about_pages):
             fn(page)
         browser.close()
     print(f"== e2e 完成：{len(PASS)} 通过 / {len(FAIL)} 失败（{time.time()-t0:.1f}s）")

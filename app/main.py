@@ -9,6 +9,7 @@ frps 连接设置。http/https vhost 隧道与 DNS 指引在 M2。
 """
 import contextlib
 import os
+import re
 import sqlite3
 import time
 
@@ -19,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from . import auth, frpc, render
 from .db import db, init_db
 
-APP_VERSION = "0.1.0-beta.6"
+APP_VERSION = "0.1.0-beta.7"
 
 LOGIN_MAX_FAILS = 5            # 单 IP 连续失败上限
 LOGIN_GLOBAL_MAX = 20          # 全局失败上限（跨 IP 汇总，防分布式撞库换 IP 绕单点限速）
@@ -395,6 +396,94 @@ def change_password(request: Request, body: dict):
     auth.set_password_hash(new_p)
     auth.bump_session_epoch()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- 外观
+
+BG_DIR_NAME = "bg"
+_BG_FILES = {"main": "bg-main.jpg"}
+_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+_BG_PRESETS = {"", "custom"}
+
+
+def _bg_path() -> str:
+    from .db import DATA_DIR
+    return os.path.join(DATA_DIR, BG_DIR_NAME, _BG_FILES["main"])
+
+
+@app.get("/api/appearance")
+def appearance_get(request: Request):
+    """外观设置。theme_color 空串 = 默认主题橙；bg_preset 空 = 无背景图。"""
+    require_auth(request)
+    with db() as conn:
+        rows = conn.execute("SELECT key, value FROM settings").fetchall()
+        data = {r["key"]: r["value"] for r in rows
+                if r["key"] in ("theme_color", "bg_preset", "bg_mask")}
+    return {
+        "theme_color": data.get("theme_color", ""),
+        "bg_preset": data.get("bg_preset", ""),
+        "bg_mask": data.get("bg_mask", "35"),
+        "has_custom_bg": os.path.exists(_bg_path()),
+    }
+
+
+@app.put("/api/appearance")
+def appearance_put(request: Request, body: dict):
+    require_auth(request)
+    if "theme_color" in body and body["theme_color"] and not _HEX_RE.match(body["theme_color"]):
+        raise HTTPException(status_code=400, detail="主题色格式应为 #RRGGBB")
+    if "bg_preset" in body and body["bg_preset"] not in _BG_PRESETS:
+        raise HTTPException(status_code=400, detail="未知的背景取值")
+    if "bg_mask" in body:
+        try:
+            if not 0 <= int(body["bg_mask"]) <= 85:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="遮罩浓度应为 0-85 的整数")
+    with db() as conn:
+        for key in ("theme_color", "bg_preset", "bg_mask"):
+            if key in body:
+                conn.execute(
+                    "INSERT INTO settings(key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (key, str(body[key])))
+    return {"ok": True}
+
+
+@app.post("/api/appearance/upload-bg")
+def appearance_upload_bg(request: Request, body: dict):
+    """上传自定义背景图（前端已压缩为 JPEG dataURL）。"""
+    require_auth(request)
+    data_url = body.get("data") or ""
+    if not data_url.startswith("data:image/jpeg;base64,"):
+        raise HTTPException(status_code=400, detail="背景图应为 JPEG dataURL（前端压缩后上传）")
+    import base64
+    try:
+        raw = base64.b64decode(data_url.split(",", 1)[1])
+    except Exception:
+        raise HTTPException(status_code=400, detail="背景图数据解码失败")
+    if not raw.startswith(b"\xff\xd8"):
+        raise HTTPException(status_code=400, detail="背景图数据不是合法 JPEG")
+    if len(raw) > 6 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="背景图过大（压缩后应 ≤6MB）")
+    path = _bg_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(raw)
+    return {"ok": True}
+
+
+@app.get("/api/bg-image/main")
+def bg_image_main(request: Request):
+    """自定义背景图（需登录）。"""
+    require_auth(request)
+    path = _bg_path()
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="未设置自定义背景")
+    with open(path, "rb") as f:
+        content = f.read()
+    return Response(content=content, media_type="image/jpeg",
+                    headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/help/frps", response_class=HTMLResponse)
