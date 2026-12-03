@@ -411,6 +411,57 @@ input:focus { border-color: var(--accent); }
   word-break: break-all;
 }
 
+/* ---- 内置教程文档页（Specus doc-content 定稿结构） ---- */
+.doc-link {
+  border: none; background: transparent;
+  color: var(--accent-weak);
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.doc-content { margin-top: 14px; color: var(--text); line-height: 1.7; }
+.doc-content h1 { font-size: 20px; margin: 10px 0 12px; color: var(--text); }
+.doc-content h2 {
+  font-size: 16px;
+  margin: 18px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+}
+.doc-content h3 { font-size: 15px; margin: 16px 0 6px; color: var(--text); }
+.doc-content p { margin: 8px 0; font-size: 13.5px; }
+.doc-content ol, .doc-content ul { margin: 8px 0; padding-left: 22px; }
+.doc-content li { margin: 4px 0; font-size: 13.5px; }
+.doc-content pre {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  overflow-x: auto;
+  white-space: pre;
+  color: var(--text);
+}
+.doc-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 14px;
+  font-size: 13px;
+}
+.doc-content th, .doc-content td {
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.doc-content th { background: rgba(10, 16, 28, .55); color: var(--text-soft); font-weight: 600; }
+.doc-content strong { color: var(--accent-weak); }
+
 /* ---- 帮助页：快速解决清单 + QA 折叠（doc-collapse 定稿：恒橙+箭头转向） ---- */
 .check-list { margin: 8px 0 0; padding-left: 22px; }
 .check-list li { margin-bottom: 10px; line-height: 1.8; }

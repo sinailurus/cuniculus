@@ -6,7 +6,7 @@
 <title>Cuniculus · frp 穿透管理面板</title>
 <link rel="icon" type="image/png" href="/assets/icons/icon-32.png?v=0.1.0">
 <link rel="apple-touch-icon" href="/assets/icons/icon-180.png?v=0.1.0">
-<link rel="stylesheet" href="/assets/app.css?v=0.1.3">
+<link rel="stylesheet" href="/assets/app.css?v=0.1.4">
 </head>
 <body>
 
@@ -67,7 +67,8 @@
 
       <div class="panel" id="sett-frps">
         <h3>frps 连接</h3>
-        <p class="hint">填 VPS 上的 frps 信息。隧道改动会渲染成 frpc.toml 自动下发生效。</p>
+        <p class="hint">填 VPS 上的 frps 信息。隧道改动会渲染成 frpc.toml 自动下发生效。
+        还没部署 frps？<button type="button" class="doc-link" id="link-frps-guide">看部署教程</button></p>
         <div class="form-row">
           <label for="set-server-addr">服务器地址（VPS IP 或域名）</label>
           <input id="set-server-addr" type="text" placeholder="例如 203.0.113.10" spellcheck="false">
@@ -120,6 +121,14 @@
         <h3>生成配置</h3>
         <p class="hint">当前隧道清单渲染出的完整 frpc.toml，兜底可查、可复制到别处手动起 frpc。</p>
         <button id="cfg-view" class="btn small" type="button">查看 / 复制</button>
+      </div>
+    </section>
+
+    <!-- frps 部署教程帮助视图（内容经 /help/frps 拉取，源文件 static/docs/frps-guide.zh.html） -->
+    <section id="view-frps-help" class="panel-view" hidden>
+      <div class="panel">
+        <button type="button" class="btn small" id="btn-frps-back">返回连接页</button>
+        <div id="frps-help-content" class="doc-content"></div>
       </div>
     </section>
 
@@ -316,6 +325,6 @@
   </div>
 </div>
 
-<script src="/assets/app.js?v=0.1.3"></script>
+<script src="/assets/app.js?v=0.1.4"></script>
 </body>
 </html>

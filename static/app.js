@@ -99,9 +99,23 @@ function switchView(name) {
   }
   if (name === "connections") { fillSettings(); fillAbout(); }
   if (name === "settings") fillAbout();
+  if (name === "frps-help") loadFrpsGuide();
   if (name === "logs") loadLogs();
   if (name === "tunnels") loadTunnels();
 }
+
+/* frps 部署教程（Specus 凭据教程同款：按需拉取一次注入帮助视图） */
+async function loadFrpsGuide() {
+  const box = $("#frps-help-content");
+  try {
+    const res = await fetch("/help/frps", { cache: "no-cache" });
+    box.innerHTML = await res.text();
+  } catch (e) {
+    box.textContent = "教程加载失败，请刷新重试";
+  }
+}
+$("#link-frps-guide").addEventListener("click", () => switchView("frps-help"));
+$("#btn-frps-back").addEventListener("click", () => switchView("connections"));
 
 /* 帮助页 QA 折叠（doc-collapse 定稿：恒橙 + 箭头转向） */
 for (const tgl of document.querySelectorAll(".doc-toggle")) {

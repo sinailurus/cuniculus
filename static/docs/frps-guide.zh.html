@@ -1,0 +1,72 @@
+<h1>frps 服务端部署教程</h1>
+<p>Cuniculus 管的是 frpc 客户端，公网侧还需要一台 VPS 跑 frps 服务端。整个过程约 10 分钟，做一次就够了。frp 版本锁定 <strong>0.72.0</strong>，必须与面板内嵌的 frpc 同版。</p>
+
+<h2>第一步：准备 VPS</h2>
+<ol>
+<li>一台有公网 IP 的 VPS，装好 Docker 和 Docker Compose。</li>
+<li>在云厂商的防火墙 / 安全组里放行 <strong>7000/tcp</strong>（frps 主端口）和隧道要用的远程端口段（本教程示例放行 25565、19132、2222 和 30000 到 31000）。</li>
+<li>不要放行 7500（frps 的 dashboard 只给本机回环用，公网不开）。</li>
+</ol>
+
+<h2>第二步：生成认证 token</h2>
+<p>SSH 登录 VPS，执行：</p>
+<pre>openssl rand -hex 16</pre>
+<p>把输出的随机串保存好，frps 和面板两边要用同一个。</p>
+
+<h2>第三步：写 frps.toml</h2>
+<p>在 VPS 上建目录 /opt/frps，创建文件 frps.toml，内容如下（token 和 dashboard 密码换成你自己的）：</p>
+<pre>bindPort = 7000
+
+auth.method = "token"
+auth.token = "换成上面 openssl 生成的值"
+
+allowPorts = [
+  { single = 25565 },
+  { single = 19132 },
+  { single = 2222 },
+  { start = 30000, end = 31000 },
+]
+
+webServer.addr = "127.0.0.1"
+webServer.port = 7500
+webServer.user = "admin"
+webServer.password = "换成一个强密码"</pre>
+<p>allowPorts 是端口白名单，只有列在里面的远程端口才允许被穿透，请按实际需要增删。</p>
+
+<h2>第四步：起容器</h2>
+<p>在 /opt/frps 里创建文件 docker-compose.yml：</p>
+<pre>services:
+  frps:
+    image: snowdreamtech/frps:0.72.0
+    container_name: frps
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./frps.toml:/etc/frp/frps.toml</pre>
+<p>然后执行：</p>
+<pre>cd /opt/frps && docker compose up -d
+docker logs frps --tail 20</pre>
+<p>日志里出现 frps started successfully 就是部署成功了。</p>
+
+<h2>第五步：面板连接</h2>
+<ol>
+<li>回到本面板的「连接」页，填 frps 连接：服务器地址填 VPS 的公网 IP，端口填 7000，认证 token 填第三步生成的同一个值。</li>
+<li>默认回源 IP 填 NAS 的局域网 IP（例如 192.168.1.10）。注意 frpc 跑在面板容器里，容器内的 127.0.0.1 不是 NAS 本机，所以这一项不能留空默认值。</li>
+<li>保存后点「启动」，frpc 状态变成运行中，隧道卡上出现连接地址胶囊就说明全链路通了。</li>
+</ol>
+
+<h2>安全清单</h2>
+<ul>
+<li>allowPorts 白名单按需收紧，不用的端口一个都不放行。</li>
+<li>token 用强随机值（上面 openssl 的输出），不要用弱口令。</li>
+<li>frps dashboard 只监听 127.0.0.1，公网不放行 7500。</li>
+<li>frps 与 frpc 版本保持一致（当前 0.72.0），升级时两边一起升。</li>
+<li>不用的隧道在面板里停用即可，配置自动下发，不需要上服务器改文件。</li>
+</ul>
+
+<h2>常见问题</h2>
+<ul>
+<li><strong>面板里启动失败</strong>：先检查服务器地址和端口填对没有，再看「日志」页的具体报错。</li>
+<li><strong>隧道一直等待连接</strong>：大概率是 frps 的 allowPorts 没包含这个远程端口，或者两边 token 不一致。改完 frps.toml 执行 docker restart frps，面板里把隧道停用再启用触发重新下发。</li>
+<li><strong>朋友连不上但状态是运行中</strong>：检查云防火墙有没有放行远程端口，以及朋友填的协议对不对（MC Java 用 TCP，基岩版用 UDP）。</li>
+</ul>

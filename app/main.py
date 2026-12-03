@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from . import auth, frpc, render
 from .db import db, init_db
 
-APP_VERSION = "0.1.0-beta.5"
+APP_VERSION = "0.1.0-beta.6"
 
 LOGIN_MAX_FAILS = 5            # 单 IP 连续失败上限
 LOGIN_GLOBAL_MAX = 20          # 全局失败上限（跨 IP 汇总，防分布式撞库换 IP 绕单点限速）
@@ -395,6 +395,14 @@ def change_password(request: Request, body: dict):
     auth.set_password_hash(new_p)
     auth.bump_session_epoch()
     return {"ok": True}
+
+
+@app.get("/help/frps", response_class=HTMLResponse)
+def help_frps():
+    """frps 部署教程帮助片段（源 static/docs/frps-guide.zh.html）。
+    结构照 Specus 凭据教程：前端按需拉取一次，注入帮助视图。"""
+    with open("static/docs/frps-guide.zh.html", encoding="utf-8") as f:
+        return HTMLResponse(f.read(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/", response_class=HTMLResponse)

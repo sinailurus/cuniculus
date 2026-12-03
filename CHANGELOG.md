@@ -2,6 +2,12 @@
 
 All notable changes to Cuniculus are documented in this file.
 
+## [0.1.0-beta.6] - 2026-12-03
+
+### Added
+
+- 内置 frps 部署教程：连接页 frps 连接面板新增「看部署教程」入口，按需加载图文教程（VPS 准备 / token 生成 / frps.toml 配置 / compose 部署 / 面板连接 / 安全清单 / 常见问题），含返回按钮
+
 ## [0.1.0-beta.5] - 2026-12-03
 
 ### Changed

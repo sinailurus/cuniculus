@@ -185,6 +185,21 @@ def t_help(page):
     shot(page, "06_help.png")
 
 
+@step("frps 部署教程内置页：入口、内容、返回")
+def t_frps_guide(page):
+    page.click('.nav-btn[data-view="connections"]')
+    expect(page.locator("#link-frps-guide")).to_be_visible()
+    page.click("#link-frps-guide")
+    expect(page.locator("#view-frps-help")).to_be_visible()
+    box = page.locator("#frps-help-content")
+    expect(box).to_contain_text("frps.toml", timeout=8000)
+    expect(box).to_contain_text("allowPorts")
+    expect(box).to_contain_text("0.72.0")
+    page.click("#btn-frps-back")
+    expect(page.locator("#view-connections")).to_be_visible()
+    expect(page.locator("#view-frps-help")).to_be_hidden()
+
+
 @step("日志页有实时行与导出按钮")
 def t_logs(page):
     page.click('.nav-btn[data-view="logs"]')
@@ -287,7 +302,8 @@ def main():
         page = ctx.new_page()
         for fn in (t_health, t_login_page, t_login_wrong, t_login_ok,
                    t_setup_clean, t_settings_api, t_wizard_create, t_frpc_start,
-                   t_api_create_udp, t_dup_port, t_config_preview, t_help, t_logs,
+                   t_api_create_udp, t_dup_port, t_config_preview, t_help,
+                   t_frps_guide, t_logs,
                    t_edit, t_toggle_off, t_delete, t_about, t_logout,
                    t_api_guard, t_password_flow, t_password_form):
             fn(page)
