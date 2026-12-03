@@ -16,7 +16,7 @@ mkdir cuniculus && cd cuniculus
 docker compose up -d
 ```
 
-访问 `http://NAS的IP:8321`，初始密码为 `AUTH_PASSWORD` 环境变量所设。
+访问 `http://NAS的IP:8330`，初始密码为 `AUTH_PASSWORD` 环境变量所设。
 
 | 环境变量 | 说明 | 默认 |
 | --- | --- | --- |

@@ -51,10 +51,10 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 ENTRYPOINT ["docker-entrypoint.sh"]
 
 VOLUME /data
-EXPOSE 8321
+EXPOSE 8330
 
 HEALTHCHECK --interval=60s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8321/api/health', timeout=4)" || exit 1
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8330/api/health', timeout=4)" || exit 1
 
 # --no-proxy-headers：不信任 X-Forwarded-* 头（防伪造头绕过登录限速）
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8321", "--no-proxy-headers"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8330", "--no-proxy-headers"]

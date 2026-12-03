@@ -2,6 +2,12 @@
 
 All notable changes to Cuniculus are documented in this file.
 
+## [0.1.0-beta.2] - 2026-12-03
+
+### Fixed
+
+- 默认端口从 8321 改为 8330，对齐家族端口序列（SubDeck 8300 / Fiscus 8310 / Specus 8320 / Cuniculus 8330）：Dockerfile（EXPOSE / HEALTHCHECK / CMD）、docker-compose 示例与 README 同步更新
+
 ## [0.1.0-beta.1] - 2026-12-03
 
 ### Added

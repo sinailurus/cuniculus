@@ -6,7 +6,7 @@ services:
     container_name: cuniculus
     restart: unless-stopped
     ports:
-      - "8321:8321"
+      - "8330:8330"
     environment:
       # 首次启动的初始访问密码；进入面板后可在设置中修改（哈希落库）
       - AUTH_PASSWORD=changeme
