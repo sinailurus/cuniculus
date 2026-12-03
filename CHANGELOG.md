@@ -2,6 +2,12 @@
 
 All notable changes to Cuniculus are documented in this file.
 
+## [0.1.0-beta.5] - 2026-12-03
+
+### Changed
+
+- 新建隧道向导的协议类型（TCP/UDP）选中态改用主题色高亮（accent-weak 底 + accent 描边 + 深色文字），提升辨识度
+
 ## [0.1.0-beta.4] - 2026-12-03
 
 ### Changed
