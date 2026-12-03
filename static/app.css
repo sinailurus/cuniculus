@@ -1,0 +1,199 @@
+/* ============================================================
+ * Cuniculus 样式 — 深色玻璃基座（css-kit 配方）
+ * 来源：tokens.css 三项目定稿汇总 + Specus 登录/关于块定稿结构
+ * ============================================================ */
+
+:root {
+  /* ---- 玻璃三档（2026-11-30 定稿，深色主题基准） ---- */
+  --glass-solid-bg: rgba(16, 26, 42, .82);
+  --glass-accent-bg: rgba(16, 26, 42, .58);
+  --glass-heavy-bg: rgba(16, 26, 42, .42);
+  --glass-border: rgba(255, 255, 255, .16);
+  --glass-hilite: inset 0 1px 0 rgba(255, 255, 255, .32);
+
+  /* ---- 文字层级 ---- */
+  --text: #e8eaee;
+  --text-soft: #8d97a8;
+  --text-dim: #768093;
+
+  /* ---- 语义色 ---- */
+  --accent: #f6921f;
+  --accent-weak: #ffb37a;
+  --ok: #7fd6a8;
+  --err: #e2726e;
+  --line: rgba(255, 255, 255, .12);
+
+  /* ---- 面板 ---- */
+  --panel: rgba(22, 30, 48, .66);
+  --panel-solid: rgba(22, 30, 48, .97);
+  --inset: rgba(10, 16, 28, .4);
+}
+
+* { box-sizing: border-box; }
+
+/* hidden 属性兜底：任何 author 的 display 声明都会压过 UA 的 [hidden] 样式 */
+[hidden] { display: none !important; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  background: linear-gradient(160deg, #161a30 0%, #0d111e 58%, #0a0d18 100%);
+  color: var(--text);
+  font: 14px/1.6 -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h2 { font-size: 18px; margin: 0; }
+h3 { font-size: 15px; margin: 0 0 10px; }
+a { color: var(--accent-weak); text-decoration: none; }
+
+/* ---- 玻璃卡（B 配方：.42 + blur14 + saturate） ---- */
+.glass, .panel {
+  background: var(--glass-heavy-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-hilite), 0 10px 28px rgba(0, 0, 0, .35);
+}
+
+.panel { border-radius: 16px; padding: 18px; }
+
+/* ---- 登录视图 ---- */
+.login-mask {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+.login-card {
+  width: min(92vw, 360px);
+  padding: 28px 26px 24px;
+  border-radius: 18px;
+  display: flex; flex-direction: column; gap: 4px;
+  text-align: center;
+}
+.login-logo { margin: 0 auto; display: block; }
+.login-title {
+  font-size: 22px; margin: 12px 0 0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+}
+.login-sub { margin: 2px 0 16px; color: var(--text-soft); font-size: 13px; }
+.login-card .form-row { text-align: left; }
+.login-error { color: var(--err); font-size: 13px; margin: 10px 0 0; }
+
+/* ---- 表单 ---- */
+.form-row { margin: 8px 0 14px; }
+.form-row label { display: block; font-size: 13px; color: var(--text-soft); margin-bottom: 6px; }
+input[type="text"], input[type="password"] {
+  width: 100%;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+}
+input:focus { border-color: var(--accent); }
+
+/* ---- 按钮 ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: none; border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 14px; font-weight: 600;
+  color: #221703;
+  background: var(--accent);
+  cursor: pointer;
+}
+.btn:hover { filter: brightness(1.06); }
+.btn.small { padding: 6px 12px; font-size: 13px; border-radius: 9px; }
+.btn.ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+  font-weight: 500;
+}
+.btn.ghost:hover { color: var(--text); border-color: var(--glass-border); }
+.icon-btn { padding: 6px 9px; }
+.icon-btn svg { width: 16px; height: 16px; }
+
+/* ---- 主壳 ---- */
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 16px;
+  background: var(--glass-solid-bg);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.topbar::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: -12px; height: 12px;
+  background: linear-gradient(rgba(16, 26, 42, .82), rgba(16, 26, 42, 0));
+  pointer-events: none;
+}
+.brand { display: flex; align-items: center; gap: 9px; }
+.brand-name { font-size: 15px; font-weight: 700; letter-spacing: .2px; }
+.topnav { display: flex; gap: 6px; margin-left: 6px; }
+.nav-btn {
+  border: none; border-radius: 9px;
+  background: transparent; color: var(--text-soft);
+  font-size: 13px; font-weight: 500;
+  padding: 6px 13px; cursor: pointer;
+}
+.nav-btn.on { background: var(--glass-accent-bg); color: var(--text); }
+.top-ops { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.ver { font-size: 12px; color: var(--text-dim); }
+
+.app-main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+.page-head { display: flex; align-items: center; margin: 4px 0 14px; }
+
+/* ---- 空态 ---- */
+.empty-panel { text-align: center; padding: 44px 20px; }
+.empty-logo { opacity: .92; margin: 0 auto 14px; display: block; }
+.empty-title { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+.empty-panel .hint { margin: 0; }
+
+.hint { color: var(--text-soft); font-size: 13px; line-height: 1.8; }
+
+/* ---- frpc 信息行 ---- */
+.frpc-row {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 16px; padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.badge {
+  font-size: 12px; color: var(--text-soft);
+  background: var(--glass-solid-bg);
+  border-radius: 999px; padding: 2px 10px;
+}
+
+/* ---- 关于块（css-kit about-block 定稿结构） ---- */
+.about-id { font-size: 14px; color: var(--text); margin: 2px 0 0; }
+.about-links {
+  margin-top: 12px;
+  background: rgba(10, 16, 28, .35);
+  border: 1px solid rgba(255, 255, 255, .07);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.about-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 13px;
+  font-size: 13px; color: var(--text); text-decoration: none;
+}
+.about-row + .about-row { border-top: 1px solid rgba(255, 255, 255, .07); }
+.about-row .chev { color: var(--text-dim); display: flex; align-items: center; }
+.about-row .chev svg { width: 12px; height: 12px; }
+.about-foot {
+  margin-top: 12px; padding: 0 2px;
+  font-size: 11px; color: var(--text-dim); line-height: 1.9;
+}
+
+/* ---- 窄屏 ---- */
+@media (max-width: 560px) {
+  .brand-name { display: none; }
+  .app-main { padding: 16px 12px 40px; }
+}

@@ -1,0 +1,18 @@
+# Cuniculus 部署示例：面板与 frpc 同容器，跑在 NAS
+# 数据（数据库、frpc.toml、密钥）全部落在 ./data
+services:
+  cuniculus:
+    image: sinailurus/cuniculus:latest
+    container_name: cuniculus
+    restart: unless-stopped
+    ports:
+      - "8321:8321"
+    environment:
+      # 首次启动的初始访问密码；进入面板后可在设置中修改（哈希落库）
+      - AUTH_PASSWORD=changeme
+      # frpc admin API（面板经它读写配置与状态），默认只听容器内 127.0.0.1
+      - FRPC_ADMIN_URL=http://127.0.0.1:7400
+      - FRPC_ADMIN_USER=admin
+      - FRPC_ADMIN_PASS=
+    volumes:
+      - ./data:/data

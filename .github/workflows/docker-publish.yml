@@ -1,0 +1,151 @@
+# GitHub Actions：tag 门禁三道（verify-version ∥ unit-tests ∥ e2e）全绿后构建
+# x86 + ARM 双架构镜像并发布到 Docker Hub
+name: docker-publish
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "tests/fixtures/**"
+      - "LICENSE"
+  workflow_dispatch:
+
+env:
+  REGISTRY: docker.io
+  IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/cuniculus
+
+permissions:
+  contents: read
+
+jobs:
+  # tag 必须与 app/main.py 的 APP_VERSION 一致，避免镜像带着错误版本号发出
+  verify-version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 校验 tag 与 APP_VERSION 一致
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" != refs/tags/* ]]; then
+            echo "非 tag 触发（${GITHUB_REF_NAME}），跳过校验"; exit 0
+          fi
+          APP_VERSION=$(grep -oP '^APP_VERSION = "\K[^"]+' app/main.py)
+          test -n "$APP_VERSION" || { echo "app/main.py 里找不到 APP_VERSION"; exit 1; }
+          test "${GITHUB_REF_NAME}" = "v${APP_VERSION}" || {
+            echo "::error::tag ${GITHUB_REF_NAME} 与 APP_VERSION ${APP_VERSION} 不一致（版本号提交漏了？）"; exit 1
+          }
+          echo "版本一致：${GITHUB_REF_NAME}"
+
+  # 发版前跑脚本式单测（鉴权 / 数据层 / 版本一致性），红了就不出镜像
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖（含单测专用）
+        run: pip install -r requirements-dev.txt
+
+      - name: 单测
+        run: python tests/test_core.py
+
+  # e2e 门禁：浏览器全流程（登录 → 主壳 → 关于块）；红了不出镜像
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖
+        run: pip install -r requirements-dev.txt playwright
+
+      - name: 缓存 Playwright 浏览器
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-v1
+
+      - name: 安装 Chromium
+        run: playwright install chromium
+
+      - name: 起测试服务（临时数据目录）
+        run: |
+          export DATA_DIR=$(mktemp -d) AUTH_PASSWORD=test123 CUNICULUS_FAKE_FRPC=1
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8901 --log-level warning > server.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://127.0.0.1:8901/api/health >/dev/null && break; sleep 0.5; done
+          curl -sf http://127.0.0.1:8901/api/health >/dev/null
+
+      - name: 跑浏览器 e2e
+        env:
+          E2E_BASE: http://127.0.0.1:8901
+          E2E_PASSWORD: test123
+          E2E_SHOT_DIR: shots/
+        run: python tests/e2e.py
+
+      - name: 上传失败现场（截图 / 服务日志）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-fail
+          path: |
+            shots/
+            server.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  build-and-push:
+    needs: [verify-version, unit-tests, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU（ARM 模拟）
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract metadata（标签）
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

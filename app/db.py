@@ -1,0 +1,69 @@
+# -*- coding: utf-8 -*-
+"""数据层：建表、连接、设置读写。全部标准库，无第三方 ORM。"""
+import os
+import sqlite3
+from contextlib import contextmanager
+
+# 数据目录：容器内默认 /data（volume 挂载点），本地调试回退到 ./data
+DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data"
+)
+
+SCHEMA_VERSION = 1
+
+
+def init_db() -> None:
+    """初始化数据库与目录结构（幂等，可重复执行）。"""
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with db() as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS tunnels (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                name        TEXT NOT NULL,
+                type        TEXT NOT NULL,             -- tcp | udp | http | https
+                local_ip    TEXT NOT NULL DEFAULT '127.0.0.1',
+                local_port  INTEGER NOT NULL,
+                remote_port INTEGER NOT NULL DEFAULT 0, -- http(s) 类型可为 0（走 vhost 端口）
+                custom_domain TEXT NOT NULL DEFAULT '', -- http(s) 专用
+                enabled     INTEGER NOT NULL DEFAULT 1,
+                note        TEXT NOT NULL DEFAULT '',
+                created_at  TEXT NOT NULL,
+                updated_at  TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_tunnels_type ON tunnels(type);
+            """
+        )
+
+
+@contextmanager
+def db():
+    """按请求开启连接；WAL 模式提升并发读性能。"""
+    conn = sqlite3.connect(os.path.join(DATA_DIR, "cuniculus.db"), timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_setting(conn: sqlite3.Connection, key: str, default: str = "") -> str:
+    row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute(
+        "INSERT INTO settings(key, value) VALUES (?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (key, value),
+    )

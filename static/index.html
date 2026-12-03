@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Cuniculus · frp 穿透管理面板</title>
+<link rel="icon" type="image/png" href="/assets/icons/icon-32.png?v=0.1.0">
+<link rel="apple-touch-icon" href="/assets/icons/icon-180.png?v=0.1.0">
+<link rel="stylesheet" href="/assets/app.css?v=0.1.0">
+</head>
+<body>
+
+<!-- 登录视图 -->
+<div id="view-login" class="login-mask">
+  <form id="login-card" class="login-card glass" onsubmit="return false">
+    <img class="login-logo" src="/assets/icons/icon-192.png?v=0.1.0" alt="Cuniculus" width="88" height="88">
+    <h1 class="login-title">Cuniculus</h1>
+    <p class="login-sub">frp 穿透管理面板</p>
+    <div class="form-row">
+      <label for="login-password">访问密码</label>
+      <input id="login-password" type="password" autocomplete="current-password">
+    </div>
+    <button id="login-btn" class="btn primary" type="submit">进入控制台</button>
+    <p id="login-error" class="login-error" hidden></p>
+  </form>
+</div>
+
+<!-- 主壳 -->
+<div id="view-app" class="app" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/icons/icon-64.png?v=0.1.0" alt="" width="28" height="28">
+      <span class="brand-name">Cuniculus</span>
+    </div>
+    <nav class="topnav" id="topnav">
+      <button class="nav-btn on" data-view="tunnels">隧道</button>
+      <button class="nav-btn" data-view="settings">设置</button>
+    </nav>
+    <div class="top-ops">
+      <span id="app-version" class="ver"></span>
+      <button id="logout-btn" class="btn small ghost icon-btn" aria-label="退出登录" title="退出登录"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3 v8"/><path d="M6.3 6.5 a8 8 0 1 0 11.4 0"/></svg></button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <section id="view-tunnels" class="panel-view">
+      <div class="page-head"><h2>隧道</h2></div>
+      <div class="panel empty-panel">
+        <img src="/assets/icons/icon-192.png?v=0.1.0" alt="" width="64" height="64" class="empty-logo">
+        <p class="empty-title">还没有隧道</p>
+        <p class="hint">隧道管理（MC 游戏服 / web 服务 / 内网 TCP）将在后续版本提供。<br>
+        当前为立项骨架版：登录鉴权、frpc 管理通道与观测基座已就绪。</p>
+      </div>
+    </section>
+
+    <section id="view-settings" class="panel-view" hidden>
+      <div class="page-head"><h2>设置</h2></div>
+      <div class="panel">
+        <h3>关于</h3>
+        <div class="about-id">Cuniculus <span id="about-version"></span></div>
+        <div class="about-links">
+          <a class="about-row" href="https://github.com/sinailurus/cuniculus/blob/main/LICENSE" target="_blank" rel="noopener"><span>许可证 · PolyForm NC 1.0.0</span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
+          <a class="about-row" href="https://github.com/sinailurus/cuniculus/blob/main/THIRD_PARTY.md" target="_blank" rel="noopener"><span>第三方组件声明</span><span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
+        </div>
+        <div class="about-foot">
+          Copyright (c) 2026 sinailurus · 本项目在开发过程中使用了 AI 辅助，版权与最终决定权归仓库所有者。<br>
+          数据（数据库与密钥）全部保存在本地数据目录，不上传任何信息到开发者侧。
+        </div>
+        <div class="frpc-row">
+          <span class="hint">内嵌 frpc：<strong id="frpc-binary">读取中…</strong></span>
+          <span class="badge" id="frpc-state" hidden></span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/assets/app.js?v=0.1.0"></script>
+</body>
+</html>
