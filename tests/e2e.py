@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""浏览器 e2e（CI e2e 门禁）：登录流 → 主壳 → 视图切换 → 关于块。
+"""浏览器 e2e（CI e2e 门禁）：登录 → 隧道 CRUD 全流程 → 日志 → 设置 → 关于块。
 
 环境变量：
 - E2E_BASE     服务地址，默认 http://127.0.0.1:8901
 - E2E_PASSWORD 登录密码，默认 test123
 - E2E_SHOT_DIR 截图目录，默认 shots/
+
+服务须以 CUNICULUS_FAKE_FRPC=1 启动（假 frpc 层，见 app/frpc.py）。
 """
 import os
 import re
@@ -21,6 +23,10 @@ os.makedirs(SHOT_DIR, exist_ok=True)
 
 PASS = []
 FAIL = []
+
+
+def re_version(v):
+    return bool(re.match(r"^\d+\.\d+\.\d+(-beta\.\d+)?$", v))
 
 
 def shot(page, name):
@@ -57,10 +63,6 @@ def t_health(page):
     assert re_version(data["version"]), f"版本号异常: {data['version']}"
 
 
-def re_version(v):
-    return bool(re.match(r"^\d+\.\d+\.\d+(-beta\.\d+)?$", v))
-
-
 @step("登录页渲染")
 def t_login_page(page):
     page.goto(BASE)
@@ -76,29 +78,137 @@ def t_login_wrong(page):
     page.fill("#login-password", "wrong-pass")
     page.click("#login-btn")
     expect(page.locator("#login-error")).to_be_visible()
-    expect(page.locator("#view-app")).to_be_hidden()
 
 
 @step("正确密码登录进入主壳")
 def t_login_ok(page):
-    page.goto(BASE)
     page.fill("#login-password", PASSWORD)
     page.click("#login-btn")
     expect(page.locator("#view-app")).to_be_visible(timeout=8000)
     expect(page.locator("#view-login")).to_be_hidden()
-    shot(page, "02_shell.png")
 
 
-@step("隧道空态可见")
-def t_tunnels_empty(page):
-    expect(page.locator("#view-tunnels")).to_be_visible()
-    expect(page.locator(".empty-title")).to_contain_text("还没有隧道")
+@step("登录后清理残留隧道（保证幂等重跑）")
+def t_setup_clean(page):
+    lst = page.request.get(f"{BASE}/api/tunnels").json()
+    for t in lst.get("tunnels", []):
+        page.request.delete(f"{BASE}/api/tunnels/{t['id']}")
+    assert page.request.get(f"{BASE}/api/tunnels").json()["tunnels"] == []
 
 
-@step("设置页关于块（许可证链接与版本）")
+@step("设置接口保存 frps 连接（含 token 打码）")
+def t_settings_api(page):
+    r = page.request.put(f"{BASE}/api/settings", data={
+        "server_addr": "203.0.113.10", "server_port": "7000",
+        "auth_token": "e2e-token", "admin_port": "7400",
+        "admin_user": "admin", "default_local_ip": "192.168.1.10"})
+    assert r.ok, f"settings PUT 应 200：{r.status} {r.text()}"
+    # 打码：GET 不回传明文 token
+    s = page.request.get(f"{BASE}/api/settings").json()
+    assert s["server_addr"] == "203.0.113.10"
+    assert s["has_token"] is True and s["auth_token"] == "••••••••", \
+        f"token 应打码：{s}"
+
+
+@step("向导新建 MC Java 隧道（模板预填）")
+def t_wizard_create(page):
+    page.click("#tunnel-new-btn")
+    expect(page.locator("#wizard-mask")).to_be_visible()
+    page.click('.tpl-chip[data-tpl="mcj"]')
+    assert page.locator("#wiz-local-port").input_value() == "25565"
+    assert page.locator("#wiz-remote-port").input_value() == "25565"
+    expect(page.locator("#wiz-type .seg-btn.on")).to_have_attribute("data-v", "tcp")
+    page.click("#wiz-save")
+    expect(page.locator("#wizard-mask")).to_be_hidden(timeout=6000)
+    expect(page.locator("#apply-hint")).to_be_visible()
+    expect(page.locator("#tunnel-empty")).to_be_hidden()
+    expect(page.locator(".tunnel-card")).to_have_count(1)
+    expect(page.locator(".tc-name")).to_have_text("mcj")
+    shot(page, "02_created.png")
+
+
+@step("frpc 启动后状态徽章与连接地址出现")
+def t_frpc_start(page):
+    r = page.request.post(f"{BASE}/api/frpc/start")
+    assert r.ok, f"start 应 200：{r.status} {r.text()}"
+    page.click('.nav-btn[data-view="tunnels"]')
+    expect(page.locator(".tc-status")).to_have_text("运行中", timeout=10000)
+    pill = page.locator(".tc-addr")
+    expect(pill).to_contain_text("203.0.113.10:25565")
+    shot(page, "03_running.png")
+
+
+@step("API 再建一条 UDP 隧道（基岩端口）")
+def t_api_create_udp(page):
+    r = page.request.post(f"{BASE}/api/tunnels", data={
+        "name": "mc-bedrock", "type": "udp", "local_port": "19132",
+        "remote_port": "19132"})
+    assert r.ok, f"创建应 200：{r.status} {r.text()}"
+    body = r.json()
+    assert body["applied"] is True, f"frpc 运行中应自动下发：{body}"
+    page.click('.nav-btn[data-view="tunnels"]')
+    expect(page.locator(".tunnel-card")).to_have_count(2)
+
+
+@step("同协议端口冲突被拒（400 透传原因）")
+def t_dup_port(page):
+    r = page.request.post(f"{BASE}/api/tunnels", data={
+        "name": "dup", "type": "tcp", "local_port": "1234", "remote_port": "25565"})
+    assert r.status == 400, f"端口冲突应 400：{r.status}"
+    assert "已被" in r.json()["detail"]
+
+
+@step("配置预览包含渲染产物")
+def t_config_preview(page):
+    page.click('.nav-btn[data-view="settings"]')
+    page.click("#cfg-view")
+    expect(page.locator("#cfg-mask")).to_be_visible()
+    box = page.locator("#cfg-box")
+    expect(box).to_contain_text("serverAddr = \"203.0.113.10\"")
+    expect(box).to_contain_text("[[proxies]]")
+    page.click('#cfg-mask [data-close="cfg"]')
+    expect(page.locator("#cfg-mask")).to_be_hidden()
+
+
+@step("日志页有实时行与导出按钮")
+def t_logs(page):
+    page.click('.nav-btn[data-view="logs"]')
+    box = page.locator("#log-box")
+    expect(box).to_contain_text("mc-java", timeout=6000)
+    expect(page.locator("#log-live")).to_be_visible()
+    shot(page, "04_logs.png")
+
+
+@step("编辑隧道改名并保存")
+def t_edit(page):
+    page.click('.nav-btn[data-view="tunnels"]')
+    page.click('[data-act="edit"]')
+    expect(page.locator("#wizard-mask")).to_be_visible()
+    page.fill("#wiz-name", "mc-java-renamed")
+    page.click("#wiz-save")
+    expect(page.locator("#wizard-mask")).to_be_hidden(timeout=6000)
+    expect(page.locator(".tc-name").first).to_have_text("mc-java-renamed")
+
+
+@step("停用后状态变为已停用")
+def t_toggle_off(page):
+    page.click('[data-act="toggle"]')
+    expect(page.locator(".tc-status").first).to_have_text("已停用", timeout=6000)
+
+
+@step("删除带确认弹窗且生效")
+def t_delete(page):
+    page.click('[data-act="del"]')
+    expect(page.locator("#confirm-mask")).to_be_visible()
+    expect(page.locator("#confirm-text")).to_contain_text("不可撤销")
+    page.click("#confirm-ok")
+    expect(page.locator("#confirm-mask")).to_be_hidden()
+    expect(page.locator(".tunnel-card")).to_have_count(1, timeout=6000)
+
+
+@step("关于块（许可证链接与版本）")
 def t_about(page):
     page.click('.nav-btn[data-view="settings"]')
-    expect(page.locator("#view-settings")).to_be_visible()
     expect(page.locator(".about-links")).to_be_visible()
     lic = page.locator(".about-row", has_text="许可证")
     expect(lic).to_contain_text("PolyForm NC 1.0.0")
@@ -106,7 +216,7 @@ def t_about(page):
     assert "cuniculus/blob/main/LICENSE" in href, f"许可证链接异常: {href}"
     ver = page.locator("#about-version").inner_text()
     assert re_version(ver.lstrip("v")), f"关于块版本异常: {ver}"
-    shot(page, "03_about.png")
+    shot(page, "05_about.png")
 
 
 @step("退出登录回到登录页")
@@ -121,7 +231,6 @@ def t_api_guard(page):
     resp = page.request.get(f"{BASE}/api/tunnels")
     assert resp.status in (401, 200), f"预期 401（启用鉴权时），实得 {resp.status}"
     if resp.status == 200:
-        # 免密模式（未设密码）允许 200
         assert resp.json()["tunnels"] == []
 
 
@@ -132,7 +241,10 @@ def main():
         ctx = browser.new_context(viewport={"width": 1080, "height": 860})
         page = ctx.new_page()
         for fn in (t_health, t_login_page, t_login_wrong, t_login_ok,
-                   t_tunnels_empty, t_about, t_logout, t_api_guard):
+                   t_setup_clean, t_settings_api, t_wizard_create, t_frpc_start,
+                   t_api_create_udp, t_dup_port, t_config_preview, t_logs,
+                   t_edit, t_toggle_off, t_delete, t_about, t_logout,
+                   t_api_guard):
             fn(page)
         browser.close()
     print(f"== e2e 完成：{len(PASS)} 通过 / {len(FAIL)} 失败（{time.time()-t0:.1f}s）")

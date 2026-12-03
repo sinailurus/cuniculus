@@ -1,0 +1,12 @@
+# frps 服务端 compose（VPS 侧；版本与面板内嵌 frpc 锁定同版 0.72.0）
+# 用法与 frps.toml 内容见 docs/frps-deploy.zh.md
+services:
+  frps:
+    image: snowdreamtech/frps:0.72.0
+    container_name: frps
+    restart: unless-stopped
+    # host 网络直监听宿主端口：allowPorts 白名单是唯一端口闸门，
+    # 免去逐个映射隧道端口；dashboard 已在 frps.toml 里钉死 127.0.0.1
+    network_mode: host
+    volumes:
+      - ./frps.toml:/etc/frp/frps.toml

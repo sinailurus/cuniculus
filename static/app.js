@@ -1,4 +1,4 @@
-/* Cuniculus 前端逻辑（M0 骨架）：登录流、视图切换、关于块信息填充。
+/* Cuniculus 前端逻辑（M1）：隧道 CRUD、向导、日志、frps 设置。
  * 约定：不使用原生 alert/confirm/select；提示一律内联文本。 */
 "use strict";
 
@@ -19,17 +19,428 @@ async function api(path, opts = {}) {
   return data;
 }
 
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+/* 剪贴板：LAN 的 http 环境没有 navigator.clipboard，textarea 降级兜底 */
+function copyText(text, msgEl, okMsg = "已复制") {
+  const done = () => {
+    if (msgEl) { msgEl.textContent = okMsg; msgEl.hidden = false;
+      setTimeout(() => { msgEl.hidden = true; }, 2500); }
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(() => legacyCopy(text, done));
+  } else {
+    legacyCopy(text, done);
+  }
+}
+function legacyCopy(text, done) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.cssText = "position:fixed;opacity:0;top:0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); done(); } catch (e) { /* 忽略 */ }
+  ta.remove();
+}
+
+/* ---- 视图与登录 ---- */
 function showLogin() {
   $("#view-login").hidden = false;
   $("#view-app").hidden = true;
   $("#login-password").value = "";
 }
-
 function showApp() {
   $("#view-login").hidden = true;
   $("#view-app").hidden = false;
 }
 
+$("#login-card").addEventListener("submit", async () => {
+  const btn = $("#login-btn");
+  const errEl = $("#login-error");
+  errEl.hidden = true;
+  btn.disabled = true;
+  try {
+    await api("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ password: $("#login-password").value }),
+    });
+    showApp();
+    onEnterApp();
+  } catch (e) {
+    errEl.textContent = e.status === 429 ? e.message : "密码错误，请重试";
+    errEl.hidden = false;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("#logout-btn").addEventListener("click", async () => {
+  try { await api("/api/logout", { method: "POST" }); } catch (e) { /* 忽略 */ }
+  stopTimers();
+  showLogin();
+});
+
+$("#topnav").addEventListener("click", (ev) => {
+  const btn = ev.target.closest(".nav-btn");
+  if (!btn) return;
+  switchView(btn.dataset.view);
+});
+
+function switchView(name) {
+  for (const b of document.querySelectorAll(".nav-btn")) {
+    b.classList.toggle("on", b.dataset.view === name);
+  }
+  for (const sec of document.querySelectorAll(".panel-view")) {
+    sec.hidden = sec.id !== "view-" + name;
+  }
+  if (name === "settings") { fillSettings(); fillAbout(); }
+  if (name === "logs") loadLogs();
+  if (name === "tunnels") loadTunnels();
+}
+
+/* ---- 隧道 ---- */
+let tunnels = [];
+let serverAddr = "";
+
+const STATUS_TEXT = {
+  running: "运行中", new: "已下发", start_err: "启动失败", wait_start: "等待连接",
+  checking: "检查中", wait: "等待连接", closed: "已关闭",
+};
+
+function statusClass(t) {
+  if (!t.enabled) return "off";
+  const s = t.proxy_status || "";
+  if (s === "running") return "running";
+  if (s === "start_err" || t.proxy_err) return "error";
+  return "";
+}
+function statusText(t) {
+  if (!t.enabled) return "已停用";
+  const s = t.proxy_status || "";
+  if (STATUS_TEXT[s]) return STATUS_TEXT[s];
+  return s || "—";
+}
+
+function renderTunnels() {
+  const list = $("#tunnel-list");
+  $("#tunnel-empty").hidden = tunnels.length > 0;
+  list.innerHTML = tunnels.map((t) => {
+    const addr = serverAddr && t.enabled
+      ? `${esc(serverAddr)}:${t.remote_port}` : "";
+    return `<div class="panel tunnel-card">
+      <div class="tc-head">
+        <span class="tc-name">${esc(t.name)}</span>
+        <span class="tc-type">${esc((t.type || "").toUpperCase())}</span>
+        <span class="tc-status ${statusClass(t)}">${esc(statusText(t))}</span>
+      </div>
+      <div class="tc-ports">本地 <span class="mono">${esc(t.local_ip)}:${t.local_port}</span>
+        → 远程 <span class="mono">${t.remote_port}</span></div>
+      ${addr ? `<button type="button" class="tc-addr" data-addr="${addr}">
+        <span>${addr}</span><span class="copy-tail">复制地址</span></button>` : ""}
+      ${t.proxy_err ? `<div class="tc-err">frpc：${esc(t.proxy_err)}</div>` : ""}
+      ${t.note ? `<div class="tc-note">${esc(t.note)}</div>` : ""}
+      <div class="tc-actions">
+        <button type="button" class="btn small ghost" data-act="edit" data-id="${t.id}">编辑</button>
+        <button type="button" class="btn small ghost" data-act="toggle" data-id="${t.id}">${t.enabled ? "停用" : "启用"}</button>
+        <button type="button" class="btn small ghost" data-act="del" data-id="${t.id}">删除</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+let applyTimer = null;
+function showApply(msg, bad) {
+  const el = $("#apply-hint");
+  el.textContent = msg;
+  el.classList.toggle("bad", !!bad);
+  el.hidden = false;
+  clearTimeout(applyTimer);
+  applyTimer = setTimeout(() => { el.hidden = true; }, 6000);
+}
+
+async function loadTunnels() {
+  try {
+    const data = await api("/api/tunnels");
+    tunnels = data.tunnels || [];
+    serverAddr = data.server_addr || "";
+    renderTunnels();
+  } catch (e) { /* 静默，下一轮轮询再试 */ }
+}
+
+$("#tunnel-list").addEventListener("click", (ev) => {
+  const addrBtn = ev.target.closest(".tc-addr");
+  if (addrBtn) { copyText(addrBtn.dataset.addr, addrBtn.querySelector(".copy-tail"), "已复制"); return; }
+  const btn = ev.target.closest("[data-act]");
+  if (!btn) return;
+  const t = tunnels.find((x) => x.id === +btn.dataset.id);
+  if (!t) return;
+  if (btn.dataset.act === "edit") openWizard(t);
+  if (btn.dataset.act === "toggle") toggleTunnel(t);
+  if (btn.dataset.act === "del") {
+    showConfirm("删除隧道", `删除「${t.name}」？朋友的连接地址将立即失效，此操作不可撤销。`, () => delTunnel(t));
+  }
+});
+
+async function toggleTunnel(t) {
+  try {
+    const r = await api(`/api/tunnels/${t.id}/toggle`, { method: "POST" });
+    showApply(r.apply_msg || "已切换", !r.applied);
+    await loadTunnels();
+  } catch (e) { showApply(e.message, true); }
+}
+
+function delTunnel(t) {
+  return api(`/api/tunnels/${t.id}`, { method: "DELETE" })
+    .then((r) => { showApply(r.apply_msg || "已删除", !r.applied); return loadTunnels(); })
+    .catch((e) => showApply(e.message, true));
+}
+
+/* ---- 新建/编辑向导 ---- */
+const TEMPLATES = {
+  mcj: { label: "MC Java", hint: "Minecraft Java 版联机：朋友在多人游戏里输 VPS_IP:远程端口", type: "tcp", local: 25565, remote: 25565 },
+  mcb: { label: "MC 基岩", hint: "Minecraft 基岩版联机（UDP）：注意主机添加服务器地址处填 VPS_IP:远程端口", type: "udp", local: 19132, remote: 19132 },
+  ssh: { label: "SSH", hint: "远程 SSH：远程端口默认 2222，避开 VPS 自身的 22", type: "tcp", local: 22, remote: 2222 },
+  rdp: { label: "RDP", hint: "Windows 远程桌面：远程工具里填 VPS_IP:远程端口", type: "tcp", local: 3389, remote: 3389 },
+  ttr: { label: "泰拉瑞亚", hint: "泰拉瑞亚联机（TCP 7777）", type: "tcp", local: 7777, remote: 7777 },
+  custom: { label: "自定义", hint: "自由填写协议与端口", type: "tcp", local: "", remote: "" },
+};
+let wizardId = null; // null=新建
+let wizardType = "tcp";
+
+function wizType(v) {
+  wizardType = v;
+  for (const b of document.querySelectorAll("#wiz-type .seg-btn")) {
+    b.classList.toggle("on", b.dataset.v === v);
+  }
+}
+
+function openWizard(t) {
+  wizardId = t ? t.id : null;
+  $("#wizard-title").textContent = t ? "编辑隧道" : "新建隧道";
+  $("#wiz-name").value = t ? t.name : "";
+  wizType(t ? t.type : "tcp");
+  $("#wiz-local-ip").value = t ? t.local_ip : "";
+  $("#wiz-local-port").value = t ? t.local_port : "";
+  $("#wiz-remote-port").value = t ? t.remote_port : "";
+  $("#wiz-note").value = t ? (t.note || "") : "";
+  $("#wiz-err").hidden = true;
+  $("#tpl-hint").textContent = t ? "编辑中：模板仅用于快速预填，改动保存后生效。" : "选一个场景模板，端口会自动预填。";
+  for (const c of document.querySelectorAll(".tpl-chip")) c.classList.remove("on");
+  $("#wizard-mask").hidden = false;
+}
+
+$("#tunnel-new-btn").addEventListener("click", () => openWizard(null));
+
+$("#tpl-row").addEventListener("click", (ev) => {
+  const chip = ev.target.closest(".tpl-chip");
+  if (!chip) return;
+  const tpl = TEMPLATES[chip.dataset.tpl];
+  for (const c of document.querySelectorAll(".tpl-chip")) c.classList.toggle("on", c === chip);
+  wizType(tpl.type);
+  $("#wiz-local-port").value = tpl.local;
+  $("#wiz-remote-port").value = tpl.remote;
+  $("#tpl-hint").textContent = tpl.hint;
+  if (chip.dataset.tpl !== "custom" && !$("#wiz-name").value) {
+    $("#wiz-name").value = chip.dataset.tpl;
+  }
+});
+
+$("#wiz-type").addEventListener("click", (ev) => {
+  const b = ev.target.closest(".seg-btn");
+  if (b) wizType(b.dataset.v);
+});
+
+$("#wiz-save").addEventListener("click", async () => {
+  const errEl = $("#wiz-err");
+  errEl.hidden = true;
+  const body = {
+    name: $("#wiz-name").value.trim(),
+    type: wizardType,
+    local_ip: $("#wiz-local-ip").value.trim(),
+    local_port: $("#wiz-local-port").value.trim(),
+    remote_port: $("#wiz-remote-port").value.trim(),
+    note: $("#wiz-note").value.trim(),
+  };
+  if (!/^[A-Za-z0-9_-]+$/.test(body.name)) {
+    errEl.textContent = "名称只能用字母、数字、横线和下划线";
+    errEl.hidden = false;
+    return;
+  }
+  if (!/^\d+$/.test(body.local_port) || !/^\d+$/.test(body.remote_port)) {
+    errEl.textContent = "端口必须是数字";
+    errEl.hidden = false;
+    return;
+  }
+  const btn = $("#wiz-save");
+  btn.disabled = true;
+  try {
+    const r = wizardId === null
+      ? await api("/api/tunnels", { method: "POST", body: JSON.stringify(body) })
+      : await api(`/api/tunnels/${wizardId}`, { method: "PUT", body: JSON.stringify(body) });
+    $("#wizard-mask").hidden = true;
+    showApply(r.apply_msg || "已保存", !r.applied);
+    await loadTunnels();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.hidden = false;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ---- 确认弹窗（应用内，替代原生 confirm） ---- */
+let confirmCb = null;
+function showConfirm(title, text, cb) {
+  $("#confirm-title").textContent = title;
+  $("#confirm-text").textContent = text;
+  confirmCb = cb;
+  $("#confirm-mask").hidden = false;
+}
+$("#confirm-ok").addEventListener("click", () => {
+  $("#confirm-mask").hidden = true;
+  if (confirmCb) confirmCb();
+  confirmCb = null;
+});
+
+/* 弹窗关闭（✕ / 取消 / Esc） */
+for (const maskId of ["wizard", "confirm", "cfg"]) {
+  document.querySelectorAll(`[data-close="${maskId}"]`).forEach((b) => {
+    b.addEventListener("click", () => { $(`#${maskId}-mask`).hidden = true; });
+  });
+}
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    for (const id of ["wizard", "confirm", "cfg"]) $(`#${id}-mask`).hidden = true;
+  }
+});
+
+/* ---- 日志 ---- */
+let logLive = true;
+let logTimer = null;
+
+async function loadLogs() {
+  try {
+    const r = await api("/api/logs?tail=300");
+    const box = $("#log-box");
+    box.textContent = r.lines?.length ? r.lines.join("\n") : "暂无日志（frpc 未运行或日志文件尚未生成）";
+    $("#log-status").textContent = r.lines?.length ? `${r.lines.length} 行` : "";
+    box.scrollTop = box.scrollHeight;
+  } catch (e) { /* 静默 */ }
+}
+
+$("#log-live").addEventListener("click", (ev) => {
+  logLive = !logLive;
+  const btn = ev.currentTarget;
+  btn.classList.toggle("on", logLive);
+  btn.textContent = logLive ? "实时刷新 · 开" : "实时刷新 · 关";
+  btn.setAttribute("aria-pressed", String(logLive));
+  setLogTimer();
+});
+function setLogTimer() {
+  clearInterval(logTimer);
+  if (logLive && !$("#view-logs").hidden) logTimer = setInterval(loadLogs, 3000);
+}
+$("#log-copy").addEventListener("click", () => {
+  copyText($("#log-box").textContent, $("#log-msg"), "日志已复制");
+});
+$("#log-export").addEventListener("click", () => {
+  const blob = new Blob([$("#log-box").textContent], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "frpc-log.txt";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  $("#log-msg").textContent = "已导出 frpc-log.txt";
+});
+
+/* ---- 设置（frps 连接 / frpc 进程 / 生成配置） ---- */
+async function fillSettings() {
+  try {
+    const s = await api("/api/settings");
+    $("#set-server-addr").value = s.server_addr || "";
+    $("#set-server-port").value = s.server_port || "";
+    $("#set-local-ip").value = s.default_local_ip || "";
+    $("#set-admin-port").value = s.admin_port || "";
+    $("#set-admin-user").value = s.admin_user || "";
+    const tok = $("#set-auth-token");
+    tok.value = "";
+    tok.placeholder = s.has_token ? "••••••••（已保存，留空保持）" : "frps auth.token";
+    $("#set-admin-pass").value = "";
+    $("#set-admin-pass").placeholder = s.admin_pass_set ? "（已保存，留空保持）" : "";
+  } catch (e) { /* 静默 */ }
+}
+
+$("#set-save").addEventListener("click", async () => {
+  const msg = $("#set-msg");
+  try {
+    await api("/api/settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        server_addr: $("#set-server-addr").value.trim(),
+        server_port: $("#set-server-port").value.trim(),
+        default_local_ip: $("#set-local-ip").value.trim(),
+        admin_port: $("#set-admin-port").value.trim(),
+        admin_user: $("#set-admin-user").value.trim(),
+        auth_token: $("#set-auth-token").value.trim(),
+        admin_pass_new: $("#set-admin-pass").value,
+      }),
+    });
+    msg.textContent = "已保存";
+    msg.hidden = false;
+    setTimeout(() => { msg.hidden = true; }, 2500);
+    await loadTunnels();
+  } catch (e) {
+    msg.textContent = e.message;
+    msg.hidden = false;
+  }
+});
+
+$("#frpc-start").addEventListener("click", async () => {
+  const btn = $("#frpc-start");
+  btn.disabled = true;
+  try {
+    const r = await api("/api/frpc/start", { method: "POST" });
+    showApply(r.apply_msg || "frpc 已启动", false);
+    await loadTunnels();
+    fillAbout();
+  } catch (e) {
+    showApply(`启动失败：${e.message}`, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("#frpc-stop").addEventListener("click", async () => {
+  try {
+    await api("/api/frpc/stop", { method: "POST" });
+    showApply("frpc 已停止", false);
+    await loadTunnels();
+    fillAbout();
+  } catch (e) {
+    showApply(e.message, true);
+  }
+});
+
+$("#cfg-view").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/config-preview");
+    $("#cfg-box").textContent = r.toml;
+    $("#cfg-mask").hidden = false;
+  } catch (e) {
+    showApply(e.message, true);
+  }
+});
+$("#cfg-copy").addEventListener("click", () => {
+  copyText($("#cfg-box").textContent, null);
+  $("#cfg-copy").textContent = "已复制";
+  setTimeout(() => { $("#cfg-copy").textContent = "一键复制"; }, 2000);
+});
+
+/* ---- 关于块 ---- */
 async function fillAbout() {
   try {
     const me = await api("/api/me");
@@ -42,53 +453,31 @@ async function fillAbout() {
   } catch (e) { /* 关于块信息获取失败不阻塞界面 */ }
 }
 
-/* ---- 登录 ---- */
-$("#login-card").addEventListener("submit", async () => {
-  const btn = $("#login-btn");
-  const errEl = $("#login-error");
-  errEl.hidden = true;
-  btn.disabled = true;
-  try {
-    await api("/api/login", {
-      method: "POST",
-      body: JSON.stringify({ password: $("#login-password").value }),
-    });
-    showApp();
-    fillAbout();
-  } catch (e) {
-    errEl.textContent = e.status === 429 ? e.message : "密码错误，请重试";
-    errEl.hidden = false;
-  } finally {
-    btn.disabled = false;
-  }
-});
+/* ---- 轮询与启动 ---- */
+let pollTimer = null;
+function stopTimers() {
+  clearInterval(pollTimer);
+  clearInterval(logTimer);
+}
+function onEnterApp() {
+  stopTimers();
+  loadTunnels();
+  fillAbout();
+  pollTimer = setInterval(() => {
+    if (document.visibilityState === "visible") {
+      if (!$("#view-tunnels").hidden) loadTunnels();
+      if (!$("#view-settings").hidden) fillAbout();
+    }
+  }, 10000);
+  setLogTimer();
+}
 
-/* ---- 退出登录 ---- */
-$("#logout-btn").addEventListener("click", async () => {
-  try { await api("/api/logout", { method: "POST" }); } catch (e) { /* 忽略 */ }
-  showLogin();
-});
-
-/* ---- 视图切换 ---- */
-$("#topnav").addEventListener("click", (ev) => {
-  const btn = ev.target.closest(".nav-btn");
-  if (!btn) return;
-  for (const b of document.querySelectorAll(".nav-btn")) {
-    b.classList.toggle("on", b === btn);
-  }
-  for (const sec of document.querySelectorAll(".panel-view")) {
-    sec.hidden = sec.id !== "view-" + btn.dataset.view;
-  }
-  if (btn.dataset.view === "settings") fillAbout();
-});
-
-/* ---- 启动检查 ---- */
 (async () => {
   try {
     const me = await api("/api/me");
     if (me.logged_in) {
       showApp();
-      fillAbout();
+      onEnterApp();
     } else {
       showLogin();
     }

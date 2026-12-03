@@ -2,6 +2,19 @@
 
 All notable changes to Cuniculus are documented in this file.
 
+## [0.1.0-beta.3] - 2026-12-03
+
+### Added
+
+- M1 MC 场景闭环：TCP/UDP 隧道新建向导（MC Java / MC 基岩 / SSH / RDP / 泰拉瑞亚模板预填端口）、编辑、删除、启停
+- TOML 渲染管线：隧道清单 → 全量 frpc.toml 渲染（tomllib round-trip 校验）→ PUT /api/config → GET /api/reload，frpc 未运行时只落盘等启动生效
+- frps 连接设置页：服务器地址 / 端口 / 认证 token（打码回显，留空保持）/ admin 凭据 / 默认回源 IP（容器隔离说明）
+- frpc 进程管理：面板内启动 / 停止，启动后配置改动自动下发无需重启；启动失败原因透传
+- 隧道卡：运行状态徽章（frpc /api/status 透传，出错原因上卡）、朋友连接地址胶囊一键复制（http 环境剪贴板降级）
+- 日志页：frpc 日志尾部实时刷新 / 一键复制 / 导出（Specus 定稿件同款结构）
+- 生成配置胶囊：当前完整 frpc.toml 兜底可查、可复制
+- 远程端口冲突校验（同协议占用即拒）与端口范围校验；「生成配置」内含 allowPorts 提示的 frps 部署指南见 docs/frps-deploy.zh.md
+
 ## [0.1.0-beta.2] - 2026-12-03
 
 ### Fixed

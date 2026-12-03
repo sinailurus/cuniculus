@@ -6,7 +6,7 @@
 <title>Cuniculus · frp 穿透管理面板</title>
 <link rel="icon" type="image/png" href="/assets/icons/icon-32.png?v=0.1.0">
 <link rel="apple-touch-icon" href="/assets/icons/icon-180.png?v=0.1.0">
-<link rel="stylesheet" href="/assets/app.css?v=0.1.0">
+<link rel="stylesheet" href="/assets/app.css?v=0.1.1">
 </head>
 <body>
 
@@ -34,6 +34,7 @@
     </div>
     <nav class="topnav" id="topnav">
       <button class="nav-btn on" data-view="tunnels">隧道</button>
+      <button class="nav-btn" data-view="logs">日志</button>
       <button class="nav-btn" data-view="settings">设置</button>
     </nav>
     <div class="top-ops">
@@ -43,19 +44,98 @@
   </header>
 
   <main class="app-main">
+    <!-- 隧道 -->
     <section id="view-tunnels" class="panel-view">
-      <div class="page-head"><h2>隧道</h2></div>
-      <div class="panel empty-panel">
+      <div class="page-head">
+        <h2>隧道</h2>
+        <button id="tunnel-new-btn" class="btn primary small">新建隧道</button>
+      </div>
+      <p id="apply-hint" class="apply-hint" hidden></p>
+      <div id="tunnel-list" class="card-list"></div>
+      <div id="tunnel-empty" class="panel empty-panel">
         <img src="/assets/icons/icon-192.png?v=0.1.0" alt="" width="64" height="64" class="empty-logo">
         <p class="empty-title">还没有隧道</p>
-        <p class="hint">隧道管理（MC 游戏服 / web 服务 / 内网 TCP）将在后续版本提供。<br>
-        当前为立项骨架版：登录鉴权、frpc 管理通道与观测基座已就绪。</p>
+        <p class="hint">点右上角「新建隧道」开始：MC Java（25565）/ MC 基岩（19132）/<br>SSH / RDP / 泰拉瑞亚都有模板，选场景填端口即可。</p>
       </div>
     </section>
 
+    <!-- 日志 -->
+    <section id="view-logs" class="panel-view" hidden>
+      <div class="page-head">
+        <h2>日志</h2>
+        <span id="log-status" class="badge"></span>
+      </div>
+      <div class="log-tools">
+        <button id="log-live" class="pill-toggle on" type="button" aria-pressed="true">实时刷新 · 开</button>
+        <button id="log-copy" class="btn small ghost" type="button">一键复制</button>
+        <button id="log-export" class="btn small ghost" type="button">导出</button>
+        <span id="log-msg" class="hint"></span>
+      </div>
+      <pre id="log-box" class="panel log-box"></pre>
+    </section>
+
+    <!-- 设置 -->
     <section id="view-settings" class="panel-view" hidden>
       <div class="page-head"><h2>设置</h2></div>
-      <div class="panel">
+
+      <div class="panel" id="sett-frps">
+        <h3>frps 连接</h3>
+        <p class="hint">填 VPS 上的 frps 信息。隧道改动会渲染成 frpc.toml 自动下发生效。</p>
+        <div class="form-row">
+          <label for="set-server-addr">服务器地址（VPS IP 或域名）</label>
+          <input id="set-server-addr" type="text" placeholder="例如 203.0.113.10" spellcheck="false">
+        </div>
+        <div class="form-row">
+          <label for="set-server-port">frps 端口（bindPort）</label>
+          <input id="set-server-port" type="text" inputmode="numeric" placeholder="7000">
+        </div>
+        <div class="form-row">
+          <label for="set-auth-token">认证 token（留空 = 保持已存的）</label>
+          <input id="set-auth-token" type="password" autocomplete="new-password" placeholder="">
+        </div>
+        <div class="form-row">
+          <label for="set-local-ip">默认回源 IP（容器隔离：填 NAS 的局域网 IP，见下方说明）</label>
+          <input id="set-local-ip" type="text" placeholder="例如 192.168.1.10" spellcheck="false">
+        </div>
+        <div class="form-row">
+          <label for="set-admin-port">frpc admin 端口（仅容器内 127.0.0.1 可达）</label>
+          <input id="set-admin-port" type="text" inputmode="numeric" placeholder="7400">
+        </div>
+        <div class="form-row">
+          <label for="set-admin-user">frpc admin 用户名</label>
+          <input id="set-admin-user" type="text" placeholder="admin" spellcheck="false">
+        </div>
+        <div class="form-row">
+          <label for="set-admin-pass">frpc admin 密码（留空 = 保持已存的）</label>
+          <input id="set-admin-pass" type="password" autocomplete="new-password">
+        </div>
+        <button id="set-save" class="btn primary small">保存设置</button>
+        <p id="set-msg" class="hint" hidden></p>
+        <p class="hint warn">回源说明：frpc 跑在面板容器里，容器内的 127.0.0.1 不是 NAS 本机。
+        隧道要回源到 NAS 上跑的服务（MC / SubDeck 等），回源 IP 请填 NAS 的局域网 IP；
+        回源到其他容器的服务填对应容器 IP 或宿主映射地址。</p>
+      </div>
+
+      <div class="panel" id="sett-frpc">
+        <h3>frpc 进程</h3>
+        <div class="frpc-row">
+          <span class="hint">内嵌 frpc：<strong id="frpc-binary">读取中…</strong></span>
+          <span class="badge" id="frpc-state" hidden></span>
+          <span class="ops">
+            <button id="frpc-start" class="btn small" type="button">启动</button>
+            <button id="frpc-stop" class="btn small ghost" type="button">停止</button>
+          </span>
+        </div>
+        <p class="hint">启动前先填好「frps 连接」。启动后隧道改动自动下发，无需重启进程。</p>
+      </div>
+
+      <div class="panel" id="sett-config">
+        <h3>生成配置</h3>
+        <p class="hint">当前隧道清单渲染出的完整 frpc.toml，兜底可查、可复制到别处手动起 frpc。</p>
+        <button id="cfg-view" class="btn small" type="button">查看 / 复制</button>
+      </div>
+
+      <div class="panel" id="sett-about">
         <h3>关于</h3>
         <div class="about-id">Cuniculus <span id="about-version"></span></div>
         <div class="about-links">
@@ -66,15 +146,89 @@
           Copyright (c) 2026 sinailurus · 本项目在开发过程中使用了 AI 辅助，版权与最终决定权归仓库所有者。<br>
           数据（数据库与密钥）全部保存在本地数据目录，不上传任何信息到开发者侧。
         </div>
-        <div class="frpc-row">
-          <span class="hint">内嵌 frpc：<strong id="frpc-binary">读取中…</strong></span>
-          <span class="badge" id="frpc-state" hidden></span>
-        </div>
       </div>
     </section>
   </main>
 </div>
 
-<script src="/assets/app.js?v=0.1.0"></script>
+<!-- 新建/编辑隧道弹窗（C 案：居中卡，手机下锚折中） -->
+<div id="wizard-mask" class="c-mask" hidden>
+  <div class="c-modal">
+    <h3 class="glass-bar-top modal-head"><span id="wizard-title">新建隧道</span><button class="modal-x" data-close="wizard" aria-label="关闭" type="button">✕</button></h3>
+    <div class="glass-body">
+      <div class="tpl-row" id="tpl-row">
+        <button type="button" class="tpl-chip" data-tpl="mcj">MC Java</button>
+        <button type="button" class="tpl-chip" data-tpl="mcb">MC 基岩</button>
+        <button type="button" class="tpl-chip" data-tpl="ssh">SSH</button>
+        <button type="button" class="tpl-chip" data-tpl="rdp">RDP</button>
+        <button type="button" class="tpl-chip" data-tpl="ttr">泰拉瑞亚</button>
+        <button type="button" class="tpl-chip" data-tpl="custom">自定义</button>
+      </div>
+      <p class="hint" id="tpl-hint">选一个场景模板，端口会自动预填。</p>
+      <div class="form-row">
+        <label for="wiz-name">隧道名称（朋友可见的标识，仅字母数字横线）</label>
+        <input id="wiz-name" type="text" maxlength="64" placeholder="例如 mc-java" spellcheck="false">
+      </div>
+      <div class="form-row">
+        <label>协议类型</label>
+        <div class="seg" id="wiz-type">
+          <button type="button" class="seg-btn on" data-v="tcp">TCP</button>
+          <button type="button" class="seg-btn" data-v="udp">UDP</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="wiz-local-ip">回源 IP（留空 = 用设置里的默认回源 IP）</label>
+        <input id="wiz-local-ip" type="text" spellcheck="false">
+      </div>
+      <div class="form-row">
+        <label for="wiz-local-port">本地端口（NAS 上服务实际端口）</label>
+        <input id="wiz-local-port" type="text" inputmode="numeric" placeholder="25565">
+      </div>
+      <div class="form-row">
+        <label for="wiz-remote-port">远程端口（朋友连的端口，VPS 上开放）</label>
+        <input id="wiz-remote-port" type="text" inputmode="numeric" placeholder="25565">
+      </div>
+      <div class="form-row">
+        <label for="wiz-note">备注（可选）</label>
+        <input id="wiz-note" type="text" maxlength="60">
+      </div>
+      <p id="wiz-err" class="form-err" hidden></p>
+    </div>
+    <div class="glass-bar-bottom modal-actions">
+      <button class="btn small ghost" data-close="wizard">取消</button>
+      <button id="wiz-save" class="btn small primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认弹窗（应用内替代原生 confirm，居中小卡） -->
+<div id="confirm-mask" class="c-mask c-confirm" hidden>
+  <div class="c-modal">
+    <div class="glass-body confirm-body">
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-text" class="hint"></p>
+    </div>
+    <div class="glass-bar-bottom modal-actions">
+      <button class="btn small ghost" data-close="confirm">取消</button>
+      <button id="confirm-ok" class="btn small danger-btn">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- 配置预览弹窗 -->
+<div id="cfg-mask" class="c-mask" hidden>
+  <div class="c-modal">
+    <h3 class="glass-bar-top modal-head"><span>当前 frpc.toml</span><button class="modal-x" data-close="cfg" aria-label="关闭" type="button">✕</button></h3>
+    <div class="glass-body">
+      <pre id="cfg-box" class="cfg-box"></pre>
+    </div>
+    <div class="glass-bar-bottom modal-actions">
+      <button class="btn small ghost" data-close="cfg">关闭</button>
+      <button id="cfg-copy" class="btn small primary">一键复制</button>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/app.js?v=0.1.1"></script>
 </body>
 </html>

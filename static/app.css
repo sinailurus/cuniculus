@@ -1,6 +1,7 @@
 /* ============================================================
  * Cuniculus 样式 — 深色玻璃基座（css-kit 配方）
- * 来源：tokens.css 三项目定稿汇总 + Specus 登录/关于块定稿结构
+ * tokens（三档玻璃定稿）+ 登录/关于块（Specus 定稿结构）
+ * + 弹窗 C 案（Specus beta.8 定稿：居中卡+下锚折中+玻璃栏）
  * ============================================================ */
 
 :root {
@@ -58,6 +59,7 @@ a { color: var(--accent-weak); text-decoration: none; }
 }
 
 .panel { border-radius: 16px; padding: 18px; }
+.panel + .panel { margin-top: 14px; }
 
 /* ---- 登录视图 ---- */
 .login-mask {
@@ -93,7 +95,9 @@ input[type="text"], input[type="password"] {
   padding: 10px 12px;
   font-size: 14px;
   outline: none;
+  font-family: inherit;
 }
+input::placeholder { color: var(--text-dim); }
 input:focus { border-color: var(--accent); }
 
 /* ---- 按钮 ---- */
@@ -105,8 +109,10 @@ input:focus { border-color: var(--accent); }
   color: #221703;
   background: var(--accent);
   cursor: pointer;
+  font-family: inherit;
 }
 .btn:hover { filter: brightness(1.06); }
+.btn:disabled { opacity: .55; cursor: default; }
 .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 9px; }
 .btn.ghost {
   background: transparent;
@@ -115,6 +121,7 @@ input:focus { border-color: var(--accent); }
   font-weight: 500;
 }
 .btn.ghost:hover { color: var(--text); border-color: var(--glass-border); }
+.btn.danger-btn { background: #8a3a37; color: #ffd9d7; }
 .icon-btn { padding: 6px 9px; }
 .icon-btn svg { width: 16px; height: 16px; }
 
@@ -142,13 +149,63 @@ input:focus { border-color: var(--accent); }
   background: transparent; color: var(--text-soft);
   font-size: 13px; font-weight: 500;
   padding: 6px 13px; cursor: pointer;
+  font-family: inherit;
 }
 .nav-btn.on { background: var(--glass-accent-bg); color: var(--text); }
 .top-ops { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .ver { font-size: 12px; color: var(--text-dim); }
 
 .app-main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
-.page-head { display: flex; align-items: center; margin: 4px 0 14px; }
+.page-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 14px; gap: 10px; }
+
+/* ---- 隧道卡 ---- */
+.card-list { display: flex; flex-direction: column; gap: 12px; }
+.tunnel-card { border-radius: 16px; padding: 14px 16px; }
+.tc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tc-name { font-size: 15px; font-weight: 700; }
+.tc-type {
+  font-size: 11px; font-weight: 600; letter-spacing: .5px;
+  color: var(--text-soft);
+  background: var(--glass-solid-bg);
+  border-radius: 999px; padding: 2px 9px;
+}
+.tc-status {
+  font-size: 12px;
+  border-radius: 999px; padding: 2px 10px;
+  background: var(--glass-solid-bg);
+  color: var(--text-soft);
+}
+.tc-status.running { color: var(--ok); }
+.tc-status.error { color: var(--err); }
+.tc-status.off { color: var(--text-dim); }
+.tc-ports { margin-top: 6px; font-size: 13px; color: var(--text-soft); }
+.tc-ports .mono { color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.tc-addr {
+  margin-top: 10px;
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 13px; color: var(--text);
+  cursor: pointer;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  max-width: 100%;
+}
+.tc-addr:hover { border-color: var(--accent); }
+.tc-addr .copy-tail { color: var(--accent-weak); font-family: inherit; font-size: 12px; }
+.tc-err { margin-top: 6px; font-size: 12px; color: var(--err); }
+.tc-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.tc-note { margin-top: 4px; font-size: 12px; color: var(--text-dim); }
+
+.apply-hint {
+  margin: 0 0 12px; padding: 8px 13px;
+  border-radius: 11px;
+  background: var(--glass-accent-bg);
+  border: 1px solid var(--line);
+  font-size: 13px; color: var(--text);
+}
+.apply-hint.bad { color: var(--err); }
 
 /* ---- 空态 ---- */
 .empty-panel { text-align: center; padding: 44px 20px; }
@@ -157,17 +214,52 @@ input:focus { border-color: var(--accent); }
 .empty-panel .hint { margin: 0; }
 
 .hint { color: var(--text-soft); font-size: 13px; line-height: 1.8; }
+.hint.warn { color: var(--accent-weak); }
+.form-err { color: var(--err); font-size: 13px; margin: 4px 0 0; }
 
 /* ---- frpc 信息行 ---- */
 .frpc-row {
   display: flex; align-items: center; gap: 10px;
   margin-top: 16px; padding-top: 12px;
   border-top: 1px solid var(--line);
+  flex-wrap: wrap;
 }
 .badge {
   font-size: 12px; color: var(--text-soft);
   background: var(--glass-solid-bg);
   border-radius: 999px; padding: 2px 10px;
+}
+.ops { display: inline-flex; gap: 8px; margin-left: auto; }
+
+/* ---- 日志页 ---- */
+.log-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.pill-toggle {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-soft);
+  border-radius: 999px;
+  font-size: 13px;
+  padding: 4px 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.pill-toggle.on {
+  background: var(--glass-accent-bg);
+  color: var(--accent-weak);
+  border-color: var(--glass-border);
+}
+.log-box {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--inset);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px; line-height: 1.7;
+  color: var(--text);
+  max-height: 62vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 
 /* ---- 关于块（css-kit about-block 定稿结构） ---- */
@@ -192,8 +284,113 @@ input:focus { border-color: var(--accent); }
   font-size: 11px; color: var(--text-dim); line-height: 1.9;
 }
 
-/* ---- 窄屏 ---- */
+/* ============================================================
+ * 弹窗 C 案（css-kit 定稿：居中卡 + 下锚折中 + 玻璃栏）
+ * ============================================================ */
+.c-mask {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  padding: 12px 10px 22px;
+  background: rgba(4, 8, 14, .55);
+}
+.c-modal {
+  width: min(100%, 480px);
+  max-height: 92%;
+  border-radius: 16px;
+  background: var(--panel-solid);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
+  display: flex; flex-direction: column;
+  padding: 0;
+  overflow-y: auto;
+}
+.c-mask.c-confirm .c-modal { max-width: 340px; }
+.confirm-body { padding: 18px 16px 8px; }
+.confirm-body h3 { margin: 0 0 6px; font-size: 15px; }
+
+.glass-bar-top {
+  position: sticky; top: 0; z-index: 2;
+  margin: 0; padding: 14px 16px 12px;
+  background: var(--panel-solid);
+}
+.glass-bar-bottom {
+  position: sticky; bottom: 0; z-index: 2;
+  background: var(--panel-solid);
+  padding: 12px 16px 14px;
+}
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 15px;
+}
+.modal-x {
+  border: none; background: transparent; cursor: pointer;
+  color: var(--text-soft); font-size: 17px; line-height: 1;
+  padding: 8px; margin: -8px;
+  font-family: inherit;
+}
+.modal-x:active { color: var(--text); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.glass-body { padding: 12px 16px 16px; }
+
+/* 场景模板 chips */
+.tpl-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 2px 0 8px; }
+.tpl-chip {
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--text-soft);
+  border-radius: 999px;
+  font-size: 13px;
+  padding: 5px 13px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.tpl-chip.on {
+  background: var(--glass-accent-bg);
+  color: var(--accent-weak);
+  border-color: var(--glass-border);
+}
+
+/* 协议分段选择 */
+.seg { display: inline-flex; gap: 6px; }
+.seg-btn {
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--text-soft);
+  border-radius: 9px;
+  font-size: 13px; font-weight: 600;
+  padding: 6px 18px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.seg-btn.on {
+  background: var(--glass-accent-bg);
+  color: var(--text);
+  border-color: var(--glass-border);
+}
+
+/* 配置预览 */
+.cfg-box {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--inset);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px; line-height: 1.7;
+  color: var(--text);
+  max-height: 52vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* ---- 窄屏（C 案下锚折中生效区间） ---- */
+@media (max-width: 820px) {
+  .c-mask { align-items: flex-end; }   /* 下锚：卡贴向底部，落拇指区 */
+  .c-modal { width: 100%; }
+  .c-mask.c-confirm { align-items: center; }
+}
 @media (max-width: 560px) {
   .brand-name { display: none; }
   .app-main { padding: 16px 12px 40px; }
+  .tc-addr { width: 100%; justify-content: space-between; }
 }
