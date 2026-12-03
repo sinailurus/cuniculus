@@ -158,9 +158,9 @@ def t_dup_port(page):
     assert "已被" in r.json()["detail"]
 
 
-@step("配置预览包含渲染产物")
+@step("配置预览包含渲染产物（连接页）")
 def t_config_preview(page):
-    page.click('.nav-btn[data-view="settings"]')
+    page.click('.nav-btn[data-view="connections"]')
     page.click("#cfg-view")
     expect(page.locator("#cfg-mask")).to_be_visible()
     box = page.locator("#cfg-box")
@@ -168,6 +168,21 @@ def t_config_preview(page):
     expect(box).to_contain_text("[[proxies]]")
     page.click('#cfg-mask [data-close="cfg"]')
     expect(page.locator("#cfg-mask")).to_be_hidden()
+
+
+@step("帮助页：快速解决清单 + QA 折叠展开")
+def t_help(page):
+    page.click('.nav-btn[data-view="help"]')
+    expect(page.locator("#help-quick .check-list")).to_be_visible()
+    expect(page.locator("#help-qa .doc-toggle")).to_have_count(5)
+    first = page.locator("#help-qa .doc-toggle").first
+    body = page.locator("#help-qa .doc-body").first
+    expect(body).to_be_hidden()
+    first.click()
+    expect(body).to_be_visible()
+    first.click()
+    expect(body).to_be_hidden()
+    shot(page, "06_help.png")
 
 
 @step("日志页有实时行与导出按钮")
@@ -234,6 +249,36 @@ def t_api_guard(page):
         assert resp.json()["tunnels"] == []
 
 
+@step("改密全链：旧密码错拒 / 改成后会话失效 / 新密码可登录")
+def t_password_flow(page):
+    # 前序步骤已退出登录：先用原密码登回来拿会话
+    page.goto(BASE)
+    page.fill("#login-password", PASSWORD)
+    page.click("#login-btn")
+    expect(page.locator("#view-app")).to_be_visible(timeout=8000)
+    # 旧密码错误 → 401
+    r = page.request.post(f"{BASE}/api/password", data={
+        "old_password": "wrong-old", "new_password": "newpass123"})
+    assert r.status == 401, f"旧密码错误应 401：{r.status}"
+    # 正确改密 → 旧会话纪元失效
+    r = page.request.post(f"{BASE}/api/password", data={
+        "old_password": PASSWORD, "new_password": "newpass123"})
+    assert r.ok, f"改密应 200：{r.status} {r.text()}"
+    assert page.request.get(f"{BASE}/api/tunnels").status == 401, "改密后旧会话应失效"
+    # 新密码可登录
+    page.goto(BASE)
+    page.fill("#login-password", "newpass123")
+    page.click("#login-btn")
+    expect(page.locator("#view-app")).to_be_visible(timeout=8000)
+
+
+@step("设置页改密表单渲染")
+def t_password_form(page):
+    page.click('.nav-btn[data-view="settings"]')
+    expect(page.locator("#sett-password")).to_be_visible()
+    expect(page.locator("#pwd-save")).to_be_visible()
+
+
 def main():
     t0 = time.time()
     with sync_playwright() as p:
@@ -242,9 +287,9 @@ def main():
         page = ctx.new_page()
         for fn in (t_health, t_login_page, t_login_wrong, t_login_ok,
                    t_setup_clean, t_settings_api, t_wizard_create, t_frpc_start,
-                   t_api_create_udp, t_dup_port, t_config_preview, t_logs,
+                   t_api_create_udp, t_dup_port, t_config_preview, t_help, t_logs,
                    t_edit, t_toggle_off, t_delete, t_about, t_logout,
-                   t_api_guard):
+                   t_api_guard, t_password_flow, t_password_form):
             fn(page)
         browser.close()
     print(f"== e2e 完成：{len(PASS)} 通过 / {len(FAIL)} 失败（{time.time()-t0:.1f}s）")

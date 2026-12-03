@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from . import auth, frpc, render
 from .db import db, init_db
 
-APP_VERSION = "0.1.0-beta.3"
+APP_VERSION = "0.1.0-beta.4"
 
 LOGIN_MAX_FAILS = 5            # 单 IP 连续失败上限
 LOGIN_GLOBAL_MAX = 20          # 全局失败上限（跨 IP 汇总，防分布式撞库换 IP 绕单点限速）
@@ -378,6 +378,23 @@ def config_preview(request: Request):
             _read_settings(), _list_tunnels_with_conn())}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/password")
+def change_password(request: Request, body: dict):
+    """修改面板密码：校验旧密码 → 落自定义哈希 → bump 会话纪元（全会话失效）。"""
+    require_auth(request)
+    if not auth.auth_enabled():
+        raise HTTPException(status_code=400, detail="当前未启用密码保护")
+    old_p = body.get("old_password") or ""
+    new_p = body.get("new_password") or ""
+    if not auth.check_password(old_p):
+        raise HTTPException(status_code=401, detail="当前密码不正确")
+    if not isinstance(new_p, str) or not 8 <= len(new_p) <= 64:
+        raise HTTPException(status_code=400, detail="新密码长度需为 8-64 位")
+    auth.set_password_hash(new_p)
+    auth.bump_session_epoch()
+    return {"ok": True}
 
 
 @app.get("/", response_class=HTMLResponse)

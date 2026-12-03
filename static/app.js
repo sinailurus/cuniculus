@@ -84,7 +84,7 @@ $("#logout-btn").addEventListener("click", async () => {
   showLogin();
 });
 
-$("#topnav").addEventListener("click", (ev) => {
+$("#app-nav").addEventListener("click", (ev) => {
   const btn = ev.target.closest(".nav-btn");
   if (!btn) return;
   switchView(btn.dataset.view);
@@ -92,14 +92,29 @@ $("#topnav").addEventListener("click", (ev) => {
 
 function switchView(name) {
   for (const b of document.querySelectorAll(".nav-btn")) {
-    b.classList.toggle("on", b.dataset.view === name);
+    b.classList.toggle("active", b.dataset.view === name);
   }
   for (const sec of document.querySelectorAll(".panel-view")) {
     sec.hidden = sec.id !== "view-" + name;
   }
-  if (name === "settings") { fillSettings(); fillAbout(); }
+  if (name === "connections") { fillSettings(); fillAbout(); }
+  if (name === "settings") fillAbout();
   if (name === "logs") loadLogs();
   if (name === "tunnels") loadTunnels();
+}
+
+/* 帮助页 QA 折叠（doc-collapse 定稿：恒橙 + 箭头转向） */
+for (const tgl of document.querySelectorAll(".doc-toggle")) {
+  const body = tgl.nextElementSibling;
+  const flip = () => {
+    const open = body.classList.toggle("open");
+    tgl.classList.toggle("open", open);
+    tgl.setAttribute("aria-expanded", String(open));
+  };
+  tgl.addEventListener("click", flip);
+  tgl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); }
+  });
 }
 
 /* ---- 隧道 ---- */
@@ -357,6 +372,40 @@ $("#log-export").addEventListener("click", () => {
   $("#log-msg").textContent = "已导出 frpc-log.txt";
 });
 
+/* ---- 面板密码 ---- */
+$("#pwd-save").addEventListener("click", async () => {
+  const msg = $("#pwd-msg");
+  const oldP = $("#pwd-old").value;
+  const newP = $("#pwd-new").value;
+  if (newP.length < 8 || newP.length > 64) {
+    msg.textContent = "新密码长度 8-64 位";
+    msg.hidden = false;
+    return;
+  }
+  if (newP !== $("#pwd-new2").value) {
+    msg.textContent = "两次输入的新密码不一致";
+    msg.hidden = false;
+    return;
+  }
+  try {
+    await api("/api/password", {
+      method: "POST",
+      body: JSON.stringify({ old_password: oldP, new_password: newP }),
+    });
+    msg.textContent = "已修改，请用新密码重新登录";
+    msg.hidden = false;
+    stopTimers();
+    setTimeout(() => {
+      msg.hidden = true;
+      $("#pwd-old").value = $("#pwd-new").value = $("#pwd-new2").value = "";
+      showLogin();
+    }, 1200);
+  } catch (e) {
+    msg.textContent = e.message;
+    msg.hidden = false;
+  }
+});
+
 /* ---- 设置（frps 连接 / frpc 进程 / 生成配置） ---- */
 async function fillSettings() {
   try {
@@ -466,7 +515,7 @@ function onEnterApp() {
   pollTimer = setInterval(() => {
     if (document.visibilityState === "visible") {
       if (!$("#view-tunnels").hidden) loadTunnels();
-      if (!$("#view-settings").hidden) fillAbout();
+      if (!$("#view-connections").hidden || !$("#view-settings").hidden) fillAbout();
     }
   }, 10000);
   setLogTimer();
