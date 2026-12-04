@@ -361,6 +361,20 @@ def t_appearance_ui(page):
     assert blob_on, "松林光斑应复用同一光斑渲染层"
     filter_val = page.evaluate("document.querySelector('#bg-layer').style.filter")
     assert "brightness" in filter_val, f"亮度应生效：{filter_val}"
+    # 光斑缩略应各自配色（旧写死规则残留会致全部同图）：7 个 blob 缩略的 --blob-1 互不相同
+    b1s = page.evaluate(
+        "[...document.querySelectorAll('#bg-presets .blob-thumb')]"
+        ".map(b => b.style.getPropertyValue('--blob-1'))")
+    assert len(b1s) == 7 and len(set(b1s)) == 7, f"缩略图配色应互不相同：{b1s}"
+    # 滑块拖动不被程序回写（触屏拖拽兼容）：派发 input 后 value 应保持拖到的值
+    page.evaluate("""() => {
+        const s = document.querySelector('#bg-mask');
+        s.value = 120;
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+    }""")
+    assert page.evaluate("document.querySelector('#bg-mask').value") == "120", \
+        "input 事件不得回写滑块值（触屏拖拽会被打断）"
+    assert page.locator("#bg-mask-value").text_content() == "120%"
     # 原版 → 配套暖橙；回品牌 → logo 紫
     page.click('#bg-presets [data-key="blob:classic"]')
     accent = page.evaluate(

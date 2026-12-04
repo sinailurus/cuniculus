@@ -445,7 +445,7 @@ function applyTheme(color) {
   root.style.setProperty("--accent-strong", _mixHex(c, .35));
   root.style.setProperty("--accent-weak", `rgba(${r}, ${g}, ${b}, .12)`);
 }
-function applyBgLayer(preset, maskPct, brightnessPct) {
+function applyBgLayer(preset, maskPct, brightnessPct, resyncSlider = true) {
   const el = $("#bg-layer");
   el.classList.remove("bg-blob");
   el.style.backgroundImage = "";
@@ -467,7 +467,8 @@ function applyBgLayer(preset, maskPct, brightnessPct) {
   } else {
     el.hidden = true;                      // 空串 = 无背景
   }
-  syncBgSlider(preset);
+  // 拖动中的 input 事件不回设滑块自身（触屏拖拽中被程序改 value 会打断手势）
+  if (resyncSlider) syncBgSlider(preset);
 }
 
 /* 同一根滑块，语义随背景类型切换（方案 A 定稿）：
@@ -581,13 +582,13 @@ function initAppearanceUI() {
     $("#theme-color-input").value = "";
   });
   $("#bg-mask").addEventListener("input", e => {
-    if (appearanceState.bg === "blob") {
+    if (appearanceState.bg.startsWith("blob:")) {
       appearanceState.brightness = +e.target.value;
     } else {
       appearanceState.mask = +e.target.value;
     }
     $("#bg-mask-value").textContent = e.target.value + "%";
-    applyBgLayer(appearanceState.bg, appearanceState.mask, appearanceState.brightness);
+    applyBgLayer(appearanceState.bg, appearanceState.mask, appearanceState.brightness, false);
   });
   $("#set-bg-file-btn").addEventListener("click", () => $("#set-bg-file").click());
   $("#set-bg-file").addEventListener("change", async e => {
