@@ -2,6 +2,12 @@
 
 All notable changes to Cuniculus are documented in this file.
 
+## [0.1.0-beta.13] - 2026-12-04
+
+### 修复
+
+- 遮罩浓度保存为 0% 后，重新进入页面会被悄悄抬回 35%（取值时把 0 当空值回退的笔误），0% 从此真正生效
+
 ## [0.1.0-beta.12] - 2026-12-04
 
 ### Changed
