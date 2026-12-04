@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from . import auth, frpc, render
 from .db import db, init_db
 
-APP_VERSION = "0.1.0-beta.7"
+APP_VERSION = "0.1.0-beta.8"
 
 LOGIN_MAX_FAILS = 5            # 单 IP 连续失败上限
 LOGIN_GLOBAL_MAX = 20          # 全局失败上限（跨 IP 汇总，防分布式撞库换 IP 绕单点限速）
@@ -403,7 +403,9 @@ def change_password(request: Request, body: dict):
 BG_DIR_NAME = "bg"
 _BG_FILES = {"main": "bg-main.jpg"}
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-_BG_PRESETS = {"", "custom"}
+# bg_preset 取值：blob=出厂光斑背景（Compitum 同款 CSS 光斑）；preset:*=图片预设；custom=自定义上传；空串=无背景
+_BG_PRESETS = {"", "blob", "preset:aurora", "preset:candy", "preset:sunset",
+               "preset:pine", "preset:deepsea", "custom"}
 
 
 def _bg_path() -> str:
@@ -413,16 +415,17 @@ def _bg_path() -> str:
 
 @app.get("/api/appearance")
 def appearance_get(request: Request):
-    """外观设置。theme_color 空串 = 默认主题橙；bg_preset 空 = 无背景图。"""
+    """外观设置。theme_color 空串 = 默认主题橙；bg_preset 缺省 = blob（出厂光斑背景）。"""
     require_auth(request)
     with db() as conn:
         rows = conn.execute("SELECT key, value FROM settings").fetchall()
         data = {r["key"]: r["value"] for r in rows
-                if r["key"] in ("theme_color", "bg_preset", "bg_mask")}
+                if r["key"] in ("theme_color", "bg_preset", "bg_mask", "blob_brightness")}
     return {
         "theme_color": data.get("theme_color", ""),
-        "bg_preset": data.get("bg_preset", ""),
+        "bg_preset": data.get("bg_preset", "blob"),
         "bg_mask": data.get("bg_mask", "35"),
+        "blob_brightness": data.get("blob_brightness", "100"),
         "has_custom_bg": os.path.exists(_bg_path()),
     }
 
@@ -440,8 +443,14 @@ def appearance_put(request: Request, body: dict):
                 raise ValueError
         except (TypeError, ValueError):
             raise HTTPException(status_code=400, detail="遮罩浓度应为 0-85 的整数")
+    if "blob_brightness" in body:
+        try:
+            if not 60 <= int(body["blob_brightness"]) <= 140:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="光斑亮度应为 60-140 的整数")
     with db() as conn:
-        for key in ("theme_color", "bg_preset", "bg_mask"):
+        for key in ("theme_color", "bg_preset", "bg_mask", "blob_brightness"):
             if key in body:
                 conn.execute(
                     "INSERT INTO settings(key, value) VALUES (?, ?) "

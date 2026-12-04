@@ -468,6 +468,58 @@ input:focus { border-color: var(--accent); }
   background-size: cover; background-position: center;
   pointer-events: none;
 }
+/* 出厂光斑背景：Compitum 导航站同款（多重 radial 光斑 + 噪点纹理） */
+#bg-layer.bg-blob {
+  background:
+    radial-gradient(720px 480px at 14% 6%,  rgba(232,137,74,0.32), transparent 60%),
+    radial-gradient(820px 560px at 88% 12%, rgba(96,165,250,0.26), transparent 60%),
+    radial-gradient(1000px 700px at 46% 110%, rgba(52,211,153,0.20), transparent 62%),
+    radial-gradient(560px 420px at 70% 45%,  rgba(167,139,250,0.14), transparent 65%),
+    linear-gradient(163deg, #1B1730 0%, #100E18 55%, #0C0C12 100%);
+}
+#bg-layer.bg-blob::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* 预设缩略行（选背景自动带配套主题色，右上角色点标识） */
+.preset-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.preset-swatch {
+  width: 64px; height: 40px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+.preset-swatch.on { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 光斑缩略：深紫黑底 + 微缩四色斑，示意默认背景 */
+.preset-swatch.blob-thumb {
+  background:
+    radial-gradient(28px 18px at 20% 15%,  rgba(232,137,74,0.5), transparent 70%),
+    radial-gradient(30px 20px at 80% 20%,  rgba(96,165,250,0.4), transparent 70%),
+    radial-gradient(34px 22px at 45% 95%,  rgba(52,211,153,0.35), transparent 70%),
+    radial-gradient(18px 14px at 68% 50%,  rgba(167,139,250,0.35), transparent 70%),
+    linear-gradient(163deg, #1B1730 0%, #100E18 55%, #0C0C12 100%);
+}
+.preset-swatch.preset-none {
+  background: var(--inset);
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-soft); font-size: 12px;
+  font-family: inherit;
+}
+.preset-dot {
+  position: absolute; top: 4px; right: 4px;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 1px 3px rgba(0,0,0,.4);
+  border: 1.5px solid rgba(0,0,0,.25);
+}
 .sw {
   width: 32px; height: 32px; border-radius: 50%; border: none; cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 2px 6px rgba(0, 0, 0, .3);

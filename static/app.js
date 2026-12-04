@@ -389,9 +389,19 @@ $("#log-export").addEventListener("click", () => {
 
 /* ---- 外观（主题色 / 背景图）----
  * 主题色写入 :root 的 --accent 系列变量全 app 生效；背景走独立层 + 遮罩。
+ * 预设背景带配套主题色：选中预设自动带出搭配色（可再单独改），缩略图右上角色点标识。
  * 自定义图前端压缩为 JPEG（长边 ≤1920）后上传，服务端只收 JPEG。 */
 const DEFAULT_ACCENT = "#F6921F";
 const THEME_PRESETS = ["#F6921F", "#7C4FE0", "#4F8EF7", "#3FA66B", "#E5484D"];
+
+/* 图片预设与配套主题色（家族素材库 bg-assets 同清单） */
+const BG_PRESET_ITEMS = [
+  { key: "preset:aurora",  name: "极光", color: "#22A2AD", img: "/assets/bg/aurora.jpg" },
+  { key: "preset:candy",   name: "糖果", color: "#C084FC", img: "/assets/bg/candy.jpg" },
+  { key: "preset:sunset",  name: "日落", color: "#E06A12", img: "/assets/bg/sunset.jpg" },
+  { key: "preset:pine",    name: "松林", color: "#3FBFA8", img: "/assets/bg/pine.jpg" },
+  { key: "preset:deepsea", name: "深海", color: "#2B9FC7", img: "/assets/bg/deepsea.jpg" },
+];
 
 function _hexRgb(hex) {
   const m = hex.replace("#", "");
@@ -410,16 +420,55 @@ function applyTheme(color) {
   root.style.setProperty("--accent-strong", _mixHex(c, .35));
   root.style.setProperty("--accent-weak", `rgba(${r}, ${g}, ${b}, .12)`);
 }
-function applyBgLayer(preset, maskPct) {
+function applyBgLayer(preset, maskPct, brightnessPct) {
   const el = $("#bg-layer");
-  if (preset === "custom") {
+  el.classList.remove("bg-blob");
+  el.style.backgroundImage = "";
+  el.style.filter = "";
+  if (preset === "blob") {
+    el.hidden = false;
+    el.classList.add("bg-blob");          // 出厂光斑背景（CSS 光斑）
+    el.style.filter = `brightness(${(brightnessPct || 100) / 100})`;
+  } else if (preset === "custom") {
     const dark = (maskPct / 100).toFixed(2);
     el.hidden = false;
     el.style.backgroundImage =
       `linear-gradient(rgba(5, 8, 14, ${dark}), rgba(5, 8, 14, ${dark})), url('/api/bg-image/main')`;
+  } else if (preset && preset.startsWith("preset:")) {
+    const item = BG_PRESET_ITEMS.find(i => i.key === preset);
+    if (item) {
+      const dark = (maskPct / 100).toFixed(2);
+      el.hidden = false;
+      el.style.backgroundImage =
+        `linear-gradient(rgba(5, 8, 14, ${dark}), rgba(5, 8, 14, ${dark})), url('${item.img}')`;
+    } else {
+      el.hidden = true;
+    }
   } else {
-    el.hidden = true;
-    el.style.backgroundImage = "";
+    el.hidden = true;                      // 空串 = 无背景
+  }
+  syncBgSlider(preset);
+}
+
+/* 同一根滑块，语义随背景类型切换（方案 A 定稿）：
+ * 图片背景 = 遮罩浓度 0-85%；光斑背景 = 光斑亮度 60-140%；无背景 = 禁用 */
+function syncBgSlider(preset) {
+  const slider = $("#bg-mask");
+  const label = $("#lbl-bg-slider");
+  const val = $("#bg-mask-value");
+  const isBlob = preset === "blob";
+  const isImage = preset === "custom" || (preset || "").startsWith("preset:");
+  slider.disabled = !(isBlob || isImage);
+  if (isBlob) {
+    label.textContent = "光斑亮度";
+    slider.min = 60; slider.max = 140; slider.step = 5;
+    slider.value = appearanceState.brightness;
+    val.textContent = appearanceState.brightness + "%";
+  } else if (isImage) {
+    label.textContent = "遮罩浓度";
+    slider.min = 0; slider.max = 85; slider.step = 1;
+    slider.value = appearanceState.mask;
+    val.textContent = appearanceState.mask + "%";
   }
 }
 /* 前端压缩：长边 ≤1920，输出 JPEG dataURL（服务端只收 JPEG，见 upload-bg 校验） */
@@ -443,7 +492,7 @@ function compressImage(file) {
 }
 
 /* 外观面板状态：预览先行，点「保存外观」才落服务端 */
-const appearanceState = { color: "", bg: "", mask: 35, wired: false, loaded: false };
+const appearanceState = { color: "", bg: "blob", mask: 35, brightness: 100, wired: false, loaded: false };
 
 function renderThemeSwatches() {
   const box = $("#theme-swatches");
@@ -462,10 +511,39 @@ function renderThemeSwatches() {
   }
 }
 
+/* 预设背景行：缩略图 + 配套主题色色点；选中即预览并自动带出搭配色 */
+function renderBgPresets() {
+  const row = $("#bg-presets");
+  const items = [
+    { key: "blob", name: "光斑（默认）", color: DEFAULT_ACCENT, cls: "blob-thumb", dot: DEFAULT_ACCENT },
+    ...BG_PRESET_ITEMS.map(i => ({ key: i.key, name: i.name, color: i.color,
+                                   cls: "", dot: i.color, style: `background-image:url('${i.img}')` })),
+    { key: "", name: "无背景", color: "", cls: "preset-none", dot: "" },
+  ];
+  row.innerHTML = items.map(it =>
+    `<button type="button" class="preset-swatch${it.cls ? " " + it.cls : ""}${appearanceState.bg === it.key ? " on" : ""}" data-key="${it.key}" data-color="${it.color}" ${it.style ? `style="${it.style}"` : ""} title="${it.name}" aria-label="${it.name}">` +
+    (it.dot ? `<span class="preset-dot" style="background:${it.dot}"></span>` : (it.cls === "preset-none" ? "无" : "")) +
+    `</button>`).join("");
+  for (const b of row.querySelectorAll(".preset-swatch")) {
+    b.onclick = () => {
+      appearanceState.bg = b.dataset.key;
+      if (b.dataset.color) {
+        appearanceState.color = b.dataset.key === "blob" ? "" : b.dataset.color;
+        applyTheme(appearanceState.color);
+        $("#theme-color-input").value = appearanceState.color;
+        renderThemeSwatches();
+      }
+      applyBgLayer(appearanceState.bg, appearanceState.mask, appearanceState.brightness);
+      renderBgPresets();
+    };
+  }
+}
+
 function initAppearanceUI() {
   if (appearanceState.wired) return;
   appearanceState.wired = true;
   renderThemeSwatches();
+  renderBgPresets();
   $("#theme-color-input").addEventListener("input", e => {
     const v = e.target.value.trim();
     if (/^#[0-9a-fA-F]{6}$/.test(v)) {
@@ -481,9 +559,13 @@ function initAppearanceUI() {
     $("#theme-color-input").value = "";
   });
   $("#bg-mask").addEventListener("input", e => {
-    appearanceState.mask = +e.target.value;
-    $("#bg-mask-value").textContent = appearanceState.mask + "%";
-    applyBgLayer(appearanceState.bg, appearanceState.mask);
+    if (appearanceState.bg === "blob") {
+      appearanceState.brightness = +e.target.value;
+    } else {
+      appearanceState.mask = +e.target.value;
+    }
+    $("#bg-mask-value").textContent = e.target.value + "%";
+    applyBgLayer(appearanceState.bg, appearanceState.mask, appearanceState.brightness);
   });
   $("#set-bg-file-btn").addEventListener("click", () => $("#set-bg-file").click());
   $("#set-bg-file").addEventListener("change", async e => {
@@ -494,13 +576,15 @@ function initAppearanceUI() {
       await api("/api/appearance/upload-bg", { method: "POST",
         body: JSON.stringify({ scope: "main", data }) });
       appearanceState.bg = "custom";
-      applyBgLayer(appearanceState.bg, appearanceState.mask);
+      applyBgLayer(appearanceState.bg, appearanceState.mask, appearanceState.brightness);
+      renderBgPresets();
     } catch (err) { showApply(err.message, true); }
     e.target.value = "";
   });
   $("#btn-bg-clear").addEventListener("click", () => {
     appearanceState.bg = "";
-    applyBgLayer(appearanceState.bg, appearanceState.mask);
+    applyBgLayer(appearanceState.bg, appearanceState.mask, appearanceState.brightness);
+    renderBgPresets();
   });
   $("#appearance-save").addEventListener("click", async () => {
     const msg = $("#appearance-msg");
@@ -509,6 +593,7 @@ function initAppearanceUI() {
         theme_color: appearanceState.color,
         bg_preset: appearanceState.bg,
         bg_mask: appearanceState.mask,
+        blob_brightness: appearanceState.brightness,
       })});
       msg.textContent = "已保存";
       msg.hidden = false;
@@ -525,15 +610,14 @@ async function loadAppearance() {
   try {
     const d = await api("/api/appearance");
     appearanceState.color = d.theme_color || "";
-    appearanceState.bg = d.bg_preset || "";
+    appearanceState.bg = d.bg_preset || "blob";
     appearanceState.mask = +d.bg_mask || 35;
+    appearanceState.brightness = +d.blob_brightness || 100;
     appearanceState.loaded = true;
     applyTheme(appearanceState.color);
-    applyBgLayer(appearanceState.bg, appearanceState.mask);
+    applyBgLayer(appearanceState.bg, appearanceState.mask, appearanceState.brightness);
     initAppearanceUI();
     renderThemeSwatches();
-    $("#bg-mask").value = appearanceState.mask;
-    $("#bg-mask-value").textContent = appearanceState.mask + "%";
   } catch (e) { /* 未登录时静默 */ }
 }
 

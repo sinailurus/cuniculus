@@ -294,16 +294,26 @@ def t_password_form(page):
     expect(page.locator("#pwd-save")).to_be_visible()
 
 
-@step("外观 API：色值/遮罩校验与背景图上传读取")
+@step("外观 API：色值/背景/亮度校验与背景图上传读取")
 def t_appearance_api(page):
     r = page.request.put(f"{BASE}/api/appearance", data={"theme_color": "#7C4FE0"})
     assert r.ok, f"合法色值应 200：{r.status} {r.text()}"
     s = page.request.get(f"{BASE}/api/appearance").json()
     assert s["theme_color"] == "#7C4FE0"
+    assert s["bg_preset"] == "blob", f"缺省背景应为 blob：{s['bg_preset']}"
+    assert s["blob_brightness"] == "100", f"缺省光斑亮度应为 100：{s}"
     r = page.request.put(f"{BASE}/api/appearance", data={"theme_color": "red"})
     assert r.status == 400, "非法色值应 400"
     r = page.request.put(f"{BASE}/api/appearance", data={"bg_mask": "90"})
     assert r.status == 400, "遮罩超范围应 400"
+    r = page.request.put(f"{BASE}/api/appearance", data={"bg_preset": "preset:pine"})
+    assert r.ok, "合法图片预设应 200"
+    r = page.request.put(f"{BASE}/api/appearance", data={"bg_preset": "preset:xyz"})
+    assert r.status == 400, "未知预设应 400"
+    r = page.request.put(f"{BASE}/api/appearance", data={"blob_brightness": "150"})
+    assert r.status == 400, "光斑亮度超上限应 400"
+    r = page.request.put(f"{BASE}/api/appearance", data={"blob_brightness": "80"})
+    assert r.ok and page.request.get(f"{BASE}/api/appearance").json()["blob_brightness"] == "80"
     tiny = ("/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRof"
             "Hh0aHBwcJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAAB"
             "AAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==")
@@ -313,24 +323,37 @@ def t_appearance_api(page):
     assert page.request.get(f"{BASE}/api/appearance").json()["has_custom_bg"] is True
     img = page.request.get(f"{BASE}/api/bg-image/main")
     assert img.status == 200 and img.headers["content-type"] == "image/jpeg"
-    r = page.request.put(f"{BASE}/api/appearance", data={"bg_preset": ""})
-    assert r.ok, "清除背景取值应 200"
+    r = page.request.put(f"{BASE}/api/appearance",
+                         data={"bg_preset": "blob", "theme_color": "", "blob_brightness": "100"})
+    assert r.ok, "恢复默认外观应 200"
 
 
-@step("外观 UI：色板切换联动主题变量并保存")
+@step("外观 UI：预设行+配套色自动带出+滑块语义切换")
 def t_appearance_ui(page):
     page.click('.nav-btn[data-view="settings"]')
     expect(page.locator("#theme-swatches .sw")).to_have_count(5)
-    # 点紫色色块 → :root 的 --accent 立即变化
-    page.click('#theme-swatches .sw[data-color="#7C4FE0"]')
+    # 预设行：光斑 + 5 图 + 无背景 = 7 个缩略
+    expect(page.locator("#bg-presets .preset-swatch")).to_have_count(7)
+    # 缺省 blob：滑块语义 = 光斑亮度
+    assert page.locator("#lbl-bg-slider").text_content() == "光斑亮度"
+    assert page.evaluate("document.querySelector('#bg-mask').min") == "60"
+    # 点松林预设 → 配套主题色 #3FBFA8 自动带出 + 滑块变遮罩浓度
+    page.click('#bg-presets [data-key="preset:pine"]')
     accent = page.evaluate(
         "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
-    assert accent.upper() == "#7C4FE0", f"主题变量应联动：{accent}"
+    assert accent.upper() == "#3FBFA8", f"预设应自动带出配套色：{accent}"
+    assert page.locator("#lbl-bg-slider").text_content() == "遮罩浓度"
+    bgimg = page.evaluate("document.querySelector('#bg-layer').style.backgroundImage")
+    assert "pine.jpg" in bgimg, f"背景层应为松林图：{bgimg}"
+    # 回到光斑 → 主题色回默认、滑块回亮度
+    page.click('#bg-presets [data-key="blob"]')
+    accent = page.evaluate(
+        "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
+    assert accent.upper() == "#F6921F", f"光斑应配默认橙：{accent}"
+    assert page.evaluate("!document.querySelector('#bg-layer').hidden")
+    assert page.evaluate("document.querySelector('#bg-layer').classList.contains('bg-blob')")
     page.click("#appearance-save")
     expect(page.locator("#appearance-msg")).to_contain_text("已保存")
-    # 恢复默认主题色，避免影响后续/其他环境
-    page.click("#btn-theme-reset")
-    page.click("#appearance-save")
     shot(page, "07_appearance.png")
 
 
