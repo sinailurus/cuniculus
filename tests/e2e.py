@@ -337,10 +337,19 @@ def t_appearance_api(page):
 
 @step("外观 UI：光斑预设行+配套色自动带出+滑块语义切换")
 def t_appearance_ui(page):
+    # 前一 API 步用 page.request 传了图，本会话状态是登录时取的快照——重进页面拿最新外观
+    page.goto(BASE)
+    page.wait_for_timeout(900)
+    if page.evaluate("document.querySelector('#view-app').hidden"):
+        page.fill("#login-password", "newpass123")
+        page.click("#login-btn")
+        page.wait_for_selector("#view-app:not([hidden])", timeout=8000)
+    page.wait_for_timeout(600)
     page.click('.nav-btn[data-view="settings"]')
     expect(page.locator("#theme-swatches .sw")).to_have_count(5)
-    # 预设行：品牌 + 原版 + 4 配色光斑 + 无背景 = 8 个缩略
+    # 预设行：品牌+原版+4配色光斑+自定义槽 = 8 个缩略（「无」撤出候选行，走清除按钮）
     expect(page.locator("#bg-presets .preset-swatch")).to_have_count(8)
+    assert page.evaluate("document.querySelectorAll('#bg-presets .blob-thumb').length") == 7
     # 缺省品牌光斑：滑块语义 = 光斑亮度；默认主题色 = logo 紫
     assert page.locator("#lbl-bg-slider").text_content() == "光斑亮度"
     assert page.evaluate("document.querySelector('#bg-mask').min") == "60"
@@ -384,6 +393,15 @@ def t_appearance_ui(page):
     accent = page.evaluate(
         "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
     assert accent.upper() == "#7C4FE0", f"品牌档应配 logo 紫：{accent}"
+    # 自定义槽：已有上传图（API 步传过 1×1 jpeg）→ 点它应用自定义背景，滑块语义切遮罩
+    assert page.evaluate(
+        "!document.querySelector('#bg-presets [data-key=\"custom\"]').classList.contains('preset-none')"), \
+        "已上传后自定义槽应显示缩略图"
+    page.click('#bg-presets [data-key="custom"]')
+    bgimg = page.evaluate("document.querySelector('#bg-layer').style.backgroundImage")
+    assert "/api/bg-image/main" in bgimg, f"自定义槽应应用上传背景：{bgimg}"
+    assert page.locator("#lbl-bg-slider").text_content() == "遮罩浓度"
+    page.click('#bg-presets [data-key="blob:brand"]')
     assert page.evaluate("!document.querySelector('#bg-layer').hidden")
     page.click("#appearance-save")
     expect(page.locator("#appearance-msg")).to_contain_text("已保存")

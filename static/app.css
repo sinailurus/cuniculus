@@ -515,6 +515,11 @@ input:focus { border-color: var(--accent); }
   color: var(--text-soft); font-size: 12px;
   font-family: inherit;
 }
+/* 自定义槽（有上传图时显缩略图） */
+.preset-swatch.custom-thumb {
+  background-size: cover;
+  background-position: center;
+}
 .preset-dot {
   position: absolute; top: 4px; right: 4px;
   width: 11px; height: 11px;
@@ -642,10 +647,10 @@ input[type="range"]::-moz-range-thumb {
 @media (max-width: 560px) {
   .tc-addr { width: 100%; justify-content: space-between; }
   /* 外观面板窄屏收紧：缩略/按钮/间距按移动端比例 */
-  .preset-row { gap: 8px; }
+  .preset-row { gap: 8px; margin-bottom: 12px; }
   .preset-swatch { width: 52px; height: 34px; border-radius: 8px; }
   .preset-dot { width: 9px; height: 9px; top: 3px; right: 3px; }
-  .ops { display: flex; width: 100%; margin-left: 0; }
-  .ops .btn { flex: 1; }
-  .mask-row { margin-top: 10px; }
+  .ops { display: flex; width: 100%; margin-left: 0; margin-top: 2px; gap: 10px; }
+  .ops .btn { flex: 1; padding-block: 9px; }
+  .mask-row { margin-top: 12px; }
 }
