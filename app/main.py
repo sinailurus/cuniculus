@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from . import auth, frpc, render
 from .db import db, init_db
 
-APP_VERSION = "0.1.0-beta.8"
+APP_VERSION = "0.1.0-beta.9"
 
 LOGIN_MAX_FAILS = 5            # 单 IP 连续失败上限
 LOGIN_GLOBAL_MAX = 20          # 全局失败上限（跨 IP 汇总，防分布式撞库换 IP 绕单点限速）
@@ -403,9 +403,30 @@ def change_password(request: Request, body: dict):
 BG_DIR_NAME = "bg"
 _BG_FILES = {"main": "bg-main.jpg"}
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-# bg_preset 取值：blob=出厂光斑背景（Compitum 同款 CSS 光斑）；preset:*=图片预设；custom=自定义上传；空串=无背景
-_BG_PRESETS = {"", "blob", "preset:aurora", "preset:candy", "preset:sunset",
-               "preset:pine", "preset:deepsea", "custom"}
+# bg_preset 取值：blob:*=光斑预设（同一 CSS 渲染换配色）；custom=自定义上传；空串=无背景。
+# 旧版取值（blob / preset:图片壁纸）在读取时自动迁移到对应光斑档。
+_BG_PRESETS = {"", "custom", "blob:classic", "blob:aurora", "blob:candy",
+               "blob:sunset", "blob:pine", "blob:deepsea"}
+_LEGACY_BG_MAP = {
+    "blob": "blob:classic",
+    "preset:aurora": "blob:aurora",
+    "preset:candy": "blob:candy",
+    "preset:sunset": "blob:sunset",
+    "preset:pine": "blob:pine",
+    "preset:deepsea": "blob:deepsea",
+}
+
+
+def _migrate_bg(value: str | None) -> str:
+    """旧取值 → 光斑预设键。None（未设置）→ 默认光斑；空串=用户选了无背景，保留；
+    已知旧键映射到对应光斑档；未知值回落默认光斑（防御老客户端乱值）。"""
+    if value is None:
+        return "blob:classic"
+    if value == "":
+        return ""
+    if value in _BG_PRESETS:
+        return value
+    return _LEGACY_BG_MAP.get(value, "blob:classic")
 
 
 def _bg_path() -> str:
@@ -423,7 +444,7 @@ def appearance_get(request: Request):
                 if r["key"] in ("theme_color", "bg_preset", "bg_mask", "blob_brightness")}
     return {
         "theme_color": data.get("theme_color", ""),
-        "bg_preset": data.get("bg_preset", "blob"),
+        "bg_preset": _migrate_bg(data.get("bg_preset")),
         "bg_mask": data.get("bg_mask", "35"),
         "blob_brightness": data.get("blob_brightness", "100"),
         "has_custom_bg": os.path.exists(_bg_path()),
@@ -435,8 +456,11 @@ def appearance_put(request: Request, body: dict):
     require_auth(request)
     if "theme_color" in body and body["theme_color"] and not _HEX_RE.match(body["theme_color"]):
         raise HTTPException(status_code=400, detail="主题色格式应为 #RRGGBB")
-    if "bg_preset" in body and body["bg_preset"] not in _BG_PRESETS:
-        raise HTTPException(status_code=400, detail="未知的背景取值")
+    if "bg_preset" in body:
+        # 旧客户端的 blob / preset:* 取值在写入时迁移为光斑键；迁移后仍不在白名单才拒
+        body["bg_preset"] = _migrate_bg(body["bg_preset"])
+        if body["bg_preset"] not in _BG_PRESETS:
+            raise HTTPException(status_code=400, detail="未知的背景取值")
     if "bg_mask" in body:
         try:
             if not 0 <= int(body["bg_mask"]) <= 85:

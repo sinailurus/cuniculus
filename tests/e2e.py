@@ -300,16 +300,22 @@ def t_appearance_api(page):
     assert r.ok, f"合法色值应 200：{r.status} {r.text()}"
     s = page.request.get(f"{BASE}/api/appearance").json()
     assert s["theme_color"] == "#7C4FE0"
-    assert s["bg_preset"] == "blob", f"缺省背景应为 blob：{s['bg_preset']}"
+    assert s["bg_preset"] == "blob:classic", f"缺省背景应为光斑原版：{s['bg_preset']}"
     assert s["blob_brightness"] == "100", f"缺省光斑亮度应为 100：{s}"
     r = page.request.put(f"{BASE}/api/appearance", data={"theme_color": "red"})
     assert r.status == 400, "非法色值应 400"
     r = page.request.put(f"{BASE}/api/appearance", data={"bg_mask": "90"})
     assert r.status == 400, "遮罩超范围应 400"
-    r = page.request.put(f"{BASE}/api/appearance", data={"bg_preset": "preset:pine"})
-    assert r.ok, "合法图片预设应 200"
+    r = page.request.put(f"{BASE}/api/appearance", data={"bg_preset": "blob:pine"})
+    assert r.ok and page.request.get(f"{BASE}/api/appearance").json()["bg_preset"] == "blob:pine"
+    r = page.request.put(f"{BASE}/api/appearance", data={"bg_preset": "preset:aurora"})
+    assert r.ok, "旧图片预设值应被迁移接受"
+    assert page.request.get(f"{BASE}/api/appearance").json()["bg_preset"] == "blob:aurora", \
+        "旧 preset:aurora 应迁移为 blob:aurora"
     r = page.request.put(f"{BASE}/api/appearance", data={"bg_preset": "preset:xyz"})
-    assert r.status == 400, "未知预设应 400"
+    assert r.ok, "未知旧值应防御性回落而非拒绝"
+    assert page.request.get(f"{BASE}/api/appearance").json()["bg_preset"] == "blob:classic", \
+        "未知旧值应回落光斑原版"
     r = page.request.put(f"{BASE}/api/appearance", data={"blob_brightness": "150"})
     assert r.status == 400, "光斑亮度超上限应 400"
     r = page.request.put(f"{BASE}/api/appearance", data={"blob_brightness": "80"})
@@ -324,34 +330,37 @@ def t_appearance_api(page):
     img = page.request.get(f"{BASE}/api/bg-image/main")
     assert img.status == 200 and img.headers["content-type"] == "image/jpeg"
     r = page.request.put(f"{BASE}/api/appearance",
-                         data={"bg_preset": "blob", "theme_color": "", "blob_brightness": "100"})
+                         data={"bg_preset": "blob:classic", "theme_color": "",
+                               "blob_brightness": "100"})
     assert r.ok, "恢复默认外观应 200"
 
 
-@step("外观 UI：预设行+配套色自动带出+滑块语义切换")
+@step("外观 UI：光斑预设行+配套色自动带出+滑块语义切换")
 def t_appearance_ui(page):
     page.click('.nav-btn[data-view="settings"]')
     expect(page.locator("#theme-swatches .sw")).to_have_count(5)
-    # 预设行：光斑 + 5 图 + 无背景 = 7 个缩略
+    # 预设行：6 光斑变体 + 无背景 = 7 个缩略
     expect(page.locator("#bg-presets .preset-swatch")).to_have_count(7)
-    # 缺省 blob：滑块语义 = 光斑亮度
+    # 缺省光斑：滑块语义 = 光斑亮度
     assert page.locator("#lbl-bg-slider").text_content() == "光斑亮度"
     assert page.evaluate("document.querySelector('#bg-mask').min") == "60"
-    # 点松林预设 → 配套主题色 #3FBFA8 自动带出 + 滑块变遮罩浓度
-    page.click('#bg-presets [data-key="preset:pine"]')
+    # 点松林光斑 → 配套主题色 #3FBFA8 自动带出，滑块仍是光斑亮度（同为光斑方案）
+    page.click('#bg-presets [data-key="blob:pine"]')
     accent = page.evaluate(
         "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
     assert accent.upper() == "#3FBFA8", f"预设应自动带出配套色：{accent}"
-    assert page.locator("#lbl-bg-slider").text_content() == "遮罩浓度"
-    bgimg = page.evaluate("document.querySelector('#bg-layer').style.backgroundImage")
-    assert "pine.jpg" in bgimg, f"背景层应为松林图：{bgimg}"
-    # 回到光斑 → 主题色回默认、滑块回亮度
-    page.click('#bg-presets [data-key="blob"]')
+    assert page.locator("#lbl-bg-slider").text_content() == "光斑亮度"
+    blob_on = page.evaluate(
+        "document.querySelector('#bg-layer').classList.contains('bg-blob')")
+    assert blob_on, "松林光斑应复用同一光斑渲染层"
+    filter_val = page.evaluate("document.querySelector('#bg-layer').style.filter")
+    assert "brightness" in filter_val, f"亮度应生效：{filter_val}"
+    # 回到原版 → 主题色回默认
+    page.click('#bg-presets [data-key="blob:classic"]')
     accent = page.evaluate(
         "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
-    assert accent.upper() == "#F6921F", f"光斑应配默认橙：{accent}"
+    assert accent.upper() == "#F6921F", f"原版应配默认橙：{accent}"
     assert page.evaluate("!document.querySelector('#bg-layer').hidden")
-    assert page.evaluate("document.querySelector('#bg-layer').classList.contains('bg-blob')")
     page.click("#appearance-save")
     expect(page.locator("#appearance-msg")).to_contain_text("已保存")
     shot(page, "07_appearance.png")

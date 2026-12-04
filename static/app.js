@@ -388,20 +388,40 @@ $("#log-export").addEventListener("click", () => {
 });
 
 /* ---- 外观（主题色 / 背景图）----
- * 主题色写入 :root 的 --accent 系列变量全 app 生效；背景走独立层 + 遮罩。
- * 预设背景带配套主题色：选中预设自动带出搭配色（可再单独改），缩略图右上角色点标识。
+ * 主题色写入 :root 的 --accent 系列变量全 app 生效；背景走独立层 + 遮罩/亮度。
+ * 预设全部为光斑方案：同一 CSS 渲染换配色变量（图片壁纸仅作档案留存于素材库）；
+ * 每个光斑预设配套主题色：选中自动带出（缩略图右上角色点标识，可再单独改）。
  * 自定义图前端压缩为 JPEG（长边 ≤1920）后上传，服务端只收 JPEG。 */
 const DEFAULT_ACCENT = "#F6921F";
 const THEME_PRESETS = ["#F6921F", "#7C4FE0", "#4F8EF7", "#3FA66B", "#E5484D"];
 
-/* 图片预设与配套主题色（家族素材库 bg-assets 同清单） */
-const BG_PRESET_ITEMS = [
-  { key: "preset:aurora",  name: "极光", color: "#22A2AD", img: "/assets/bg/aurora.jpg" },
-  { key: "preset:candy",   name: "糖果", color: "#C084FC", img: "/assets/bg/candy.jpg" },
-  { key: "preset:sunset",  name: "日落", color: "#E06A12", img: "/assets/bg/sunset.jpg" },
-  { key: "preset:pine",    name: "松林", color: "#3FBFA8", img: "/assets/bg/pine.jpg" },
-  { key: "preset:deepsea", name: "深海", color: "#2B9FC7", img: "/assets/bg/deepsea.jpg" },
-];
+/* 光斑预设：同一渲染换配色（--blob-* 变量），配套主题色 color */
+const BLOB_THEMES = {
+  "blob:classic": {
+    name: "光斑·原版", color: "",
+    vars: "--blob-1:rgba(232,137,74,.32);--blob-2:rgba(96,165,250,.26);--blob-3:rgba(52,211,153,.20);--blob-4:rgba(167,139,250,.14);--blob-base-1:#1B1730;--blob-base-2:#100E18;--blob-base-3:#0C0C12",
+  },
+  "blob:aurora": {
+    name: "光斑·极光", color: "#22A2AD",
+    vars: "--blob-1:rgba(34,162,173,.30);--blob-2:rgba(96,165,250,.26);--blob-3:rgba(52,211,153,.24);--blob-4:rgba(129,201,149,.15);--blob-base-1:#0d1b3a;--blob-base-2:#0a1228;--blob-base-3:#070b18",
+  },
+  "blob:sunset": {
+    name: "光斑·日落", color: "#E06A12",
+    vars: "--blob-1:rgba(232,106,18,.34);--blob-2:rgba(226,90,90,.26);--blob-3:rgba(250,180,90,.20);--blob-4:rgba(224,106,90,.14);--blob-base-1:#2a1626;--blob-base-2:#1a0f1a;--blob-base-3:#120b12",
+  },
+  "blob:candy": {
+    name: "光斑·糖果", color: "#C084FC",
+    vars: "--blob-1:rgba(192,132,252,.32);--blob-2:rgba(244,114,182,.26);--blob-3:rgba(103,232,249,.18);--blob-4:rgba(167,139,250,.16);--blob-base-1:#241532;--blob-base-2:#160f22;--blob-base-3:#0f0c16",
+  },
+  "blob:pine": {
+    name: "光斑·松林", color: "#3FBFA8",
+    vars: "--blob-1:rgba(47,158,143,.30);--blob-2:rgba(82,194,173,.24);--blob-3:rgba(20,101,90,.28);--blob-4:rgba(102,212,180,.14);--blob-base-1:#0a1c20;--blob-base-2:#0b2019;--blob-base-3:#071310",
+  },
+  "blob:deepsea": {
+    name: "光斑·深海", color: "#2B9FC7",
+    vars: "--blob-1:rgba(30,143,176,.32);--blob-2:rgba(43,159,199,.26);--blob-3:rgba(25,192,200,.20);--blob-4:rgba(59,130,246,.16);--blob-base-1:#061a2e;--blob-base-2:#0a1226;--blob-base-3:#060a14",
+  },
+};
 
 function _hexRgb(hex) {
   const m = hex.replace("#", "");
@@ -425,25 +445,20 @@ function applyBgLayer(preset, maskPct, brightnessPct) {
   el.classList.remove("bg-blob");
   el.style.backgroundImage = "";
   el.style.filter = "";
-  if (preset === "blob") {
+  if (preset && preset.startsWith("blob:")) {
+    const theme = BLOB_THEMES[preset] || BLOB_THEMES["blob:classic"];
     el.hidden = false;
-    el.classList.add("bg-blob");          // 出厂光斑背景（CSS 光斑）
+    el.classList.add("bg-blob");          // 出厂光斑背景（同一渲染换配色变量）
+    for (const decl of theme.vars.split(";")) {
+      const i = decl.indexOf(":");
+      el.style.setProperty(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
+    }
     el.style.filter = `brightness(${(brightnessPct || 100) / 100})`;
   } else if (preset === "custom") {
     const dark = (maskPct / 100).toFixed(2);
     el.hidden = false;
     el.style.backgroundImage =
       `linear-gradient(rgba(5, 8, 14, ${dark}), rgba(5, 8, 14, ${dark})), url('/api/bg-image/main')`;
-  } else if (preset && preset.startsWith("preset:")) {
-    const item = BG_PRESET_ITEMS.find(i => i.key === preset);
-    if (item) {
-      const dark = (maskPct / 100).toFixed(2);
-      el.hidden = false;
-      el.style.backgroundImage =
-        `linear-gradient(rgba(5, 8, 14, ${dark}), rgba(5, 8, 14, ${dark})), url('${item.img}')`;
-    } else {
-      el.hidden = true;
-    }
   } else {
     el.hidden = true;                      // 空串 = 无背景
   }
@@ -451,13 +466,13 @@ function applyBgLayer(preset, maskPct, brightnessPct) {
 }
 
 /* 同一根滑块，语义随背景类型切换（方案 A 定稿）：
- * 图片背景 = 遮罩浓度 0-85%；光斑背景 = 光斑亮度 60-140%；无背景 = 禁用 */
+ * 自定义图片背景 = 遮罩浓度 0-85%；光斑预设 = 光斑亮度 60-140%；无背景 = 禁用 */
 function syncBgSlider(preset) {
   const slider = $("#bg-mask");
   const label = $("#lbl-bg-slider");
   const val = $("#bg-mask-value");
-  const isBlob = preset === "blob";
-  const isImage = preset === "custom" || (preset || "").startsWith("preset:");
+  const isBlob = !!(preset && preset.startsWith("blob:"));
+  const isImage = preset === "custom";
   slider.disabled = !(isBlob || isImage);
   if (isBlob) {
     label.textContent = "光斑亮度";
@@ -492,7 +507,7 @@ function compressImage(file) {
 }
 
 /* 外观面板状态：预览先行，点「保存外观」才落服务端 */
-const appearanceState = { color: "", bg: "blob", mask: 35, brightness: 100, wired: false, loaded: false };
+const appearanceState = { color: "", bg: "blob:classic", mask: 35, brightness: 100, wired: false, loaded: false };
 
 function renderThemeSwatches() {
   const box = $("#theme-swatches");
@@ -511,13 +526,14 @@ function renderThemeSwatches() {
   }
 }
 
-/* 预设背景行：缩略图 + 配套主题色色点；选中即预览并自动带出搭配色 */
+/* 预设背景行：光斑变体缩略 + 配套主题色色点；选中即预览并自动带出搭配色 */
 function renderBgPresets() {
   const row = $("#bg-presets");
   const items = [
-    { key: "blob", name: "光斑（默认）", color: DEFAULT_ACCENT, cls: "blob-thumb", dot: DEFAULT_ACCENT },
-    ...BG_PRESET_ITEMS.map(i => ({ key: i.key, name: i.name, color: i.color,
-                                   cls: "", dot: i.color, style: `background-image:url('${i.img}')` })),
+    ...Object.entries(BLOB_THEMES).map(([key, t]) => ({
+      key, name: t.name, color: t.color, cls: "blob-thumb", dot: t.color || DEFAULT_ACCENT,
+      style: t.vars,
+    })),
     { key: "", name: "无背景", color: "", cls: "preset-none", dot: "" },
   ];
   row.innerHTML = items.map(it =>
@@ -527,8 +543,9 @@ function renderBgPresets() {
   for (const b of row.querySelectorAll(".preset-swatch")) {
     b.onclick = () => {
       appearanceState.bg = b.dataset.key;
-      if (b.dataset.color) {
-        appearanceState.color = b.dataset.key === "blob" ? "" : b.dataset.color;
+      if (b.dataset.key.startsWith("blob:")) {
+        // 光斑预设自动带配套主题色（原版=默认橙，即空串）
+        appearanceState.color = b.dataset.color || "";
         applyTheme(appearanceState.color);
         $("#theme-color-input").value = appearanceState.color;
         renderThemeSwatches();

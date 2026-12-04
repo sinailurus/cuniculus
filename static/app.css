@@ -468,14 +468,25 @@ input:focus { border-color: var(--accent); }
   background-size: cover; background-position: center;
   pointer-events: none;
 }
-/* 出厂光斑背景：Compitum 导航站同款（多重 radial 光斑 + 噪点纹理） */
-#bg-layer.bg-blob {
+/* 出厂光斑背景：Compitum 导航站同款结构（多重 radial 光斑 + 噪点纹理），
+ * 颜色经 CSS 变量参数化——预设=同一渲染换配色（--blob-1..4 光斑色含透明度，--blob-base-1..3 基色三停） */
+#bg-layer.bg-blob,
+.preset-swatch.blob-thumb {
   background:
-    radial-gradient(720px 480px at 14% 6%,  rgba(232,137,74,0.32), transparent 60%),
-    radial-gradient(820px 560px at 88% 12%, rgba(96,165,250,0.26), transparent 60%),
-    radial-gradient(1000px 700px at 46% 110%, rgba(52,211,153,0.20), transparent 62%),
-    radial-gradient(560px 420px at 70% 45%,  rgba(167,139,250,0.14), transparent 65%),
-    linear-gradient(163deg, #1B1730 0%, #100E18 55%, #0C0C12 100%);
+    radial-gradient(720px 480px at 14% 6%,  var(--blob-1), transparent 60%),
+    radial-gradient(820px 560px at 88% 12%, var(--blob-2), transparent 60%),
+    radial-gradient(1000px 700px at 46% 110%, var(--blob-3), transparent 62%),
+    radial-gradient(560px 420px at 70% 45%,  var(--blob-4), transparent 65%),
+    linear-gradient(163deg, var(--blob-base-1) 0%, var(--blob-base-2) 55%, var(--blob-base-3) 100%);
+}
+/* 缩略图微缩版：光斑尺寸按比例缩，基色同源 */
+.preset-swatch.blob-thumb {
+  background:
+    radial-gradient(28px 18px at 20% 15%,  var(--blob-1), transparent 70%),
+    radial-gradient(30px 20px at 80% 20%,  var(--blob-2), transparent 70%),
+    radial-gradient(34px 22px at 45% 95%,  var(--blob-3), transparent 72%),
+    radial-gradient(18px 14px at 68% 50%,  var(--blob-4), transparent 75%),
+    linear-gradient(163deg, var(--blob-base-1) 0%, var(--blob-base-2) 55%, var(--blob-base-3) 100%);
 }
 #bg-layer.bg-blob::after {
   content: "";
