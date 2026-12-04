@@ -650,8 +650,8 @@ async function loadAppearance() {
     const d = await api("/api/appearance");
     appearanceState.color = d.theme_color || "";
     appearanceState.bg = d.bg_preset || "blob";
-    appearanceState.mask = +d.bg_mask || 35;
-    appearanceState.brightness = +d.blob_brightness || 100;
+    appearanceState.mask = Number.isNaN(parseInt(d.bg_mask, 10)) ? 35 : parseInt(d.bg_mask, 10);
+    appearanceState.brightness = Number.isNaN(parseInt(d.blob_brightness, 10)) ? 100 : parseInt(d.blob_brightness, 10);
     appearanceState.hasCustom = !!d.has_custom_bg;
     appearanceState.loaded = true;
     applyTheme(appearanceState.color);
