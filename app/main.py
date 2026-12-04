@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from . import auth, frpc, render
 from .db import db, init_db
 
-APP_VERSION = "0.1.0-beta.9"
+APP_VERSION = "0.1.0-beta.10"
 
 LOGIN_MAX_FAILS = 5            # 单 IP 连续失败上限
 LOGIN_GLOBAL_MAX = 20          # 全局失败上限（跨 IP 汇总，防分布式撞库换 IP 绕单点限速）
@@ -405,7 +405,7 @@ _BG_FILES = {"main": "bg-main.jpg"}
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 # bg_preset 取值：blob:*=光斑预设（同一 CSS 渲染换配色）；custom=自定义上传；空串=无背景。
 # 旧版取值（blob / preset:图片壁纸）在读取时自动迁移到对应光斑档。
-_BG_PRESETS = {"", "custom", "blob:classic", "blob:aurora", "blob:candy",
+_BG_PRESETS = {"", "custom", "blob:brand", "blob:classic", "blob:aurora", "blob:candy",
                "blob:sunset", "blob:pine", "blob:deepsea"}
 _LEGACY_BG_MAP = {
     "blob": "blob:classic",
@@ -418,15 +418,15 @@ _LEGACY_BG_MAP = {
 
 
 def _migrate_bg(value: str | None) -> str:
-    """旧取值 → 光斑预设键。None（未设置）→ 默认光斑；空串=用户选了无背景，保留；
-    已知旧键映射到对应光斑档；未知值回落默认光斑（防御老客户端乱值）。"""
+    """旧取值 → 光斑预设键。None（未设置）→ 品牌光斑；空串=用户选了无背景，保留；
+    已知旧键映射到对应光斑档；未知值回落品牌光斑（防御老客户端乱值）。"""
     if value is None:
-        return "blob:classic"
+        return "blob:brand"
     if value == "":
         return ""
     if value in _BG_PRESETS:
         return value
-    return _LEGACY_BG_MAP.get(value, "blob:classic")
+    return _LEGACY_BG_MAP.get(value, "blob:brand")
 
 
 def _bg_path() -> str:

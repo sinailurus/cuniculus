@@ -392,13 +392,18 @@ $("#log-export").addEventListener("click", () => {
  * 预设全部为光斑方案：同一 CSS 渲染换配色变量（图片壁纸仅作档案留存于素材库）；
  * 每个光斑预设配套主题色：选中自动带出（缩略图右上角色点标识，可再单独改）。
  * 自定义图前端压缩为 JPEG（长边 ≤1920）后上传，服务端只收 JPEG。 */
-const DEFAULT_ACCENT = "#F6921F";
+/* 品牌色家族标准：logo 色 = 默认主题色 = 默认光斑主色（Cuniculus logo 紫渐变 #7c4fe0→#4c1d95） */
+const DEFAULT_ACCENT = "#7C4FE0";
 const THEME_PRESETS = ["#F6921F", "#7C4FE0", "#4F8EF7", "#3FA66B", "#E5484D"];
 
-/* 光斑预设：同一渲染换配色（--blob-* 变量），配套主题色 color */
+/* 光斑预设：同一渲染换配色（--blob-* 变量），配套主题色 color（品牌档默认置顶） */
 const BLOB_THEMES = {
+  "blob:brand": {
+    name: "光斑·品牌", color: "#7C4FE0",
+    vars: "--blob-1:rgba(139,92,246,.34);--blob-2:rgba(96,165,250,.22);--blob-3:rgba(167,139,250,.20);--blob-4:rgba(232,137,74,.15);--blob-base-1:#17142c;--blob-base-2:#0f0d1c;--blob-base-3:#0b0b12",
+  },
   "blob:classic": {
-    name: "光斑·原版", color: "",
+    name: "光斑·原版", color: "#F6921F",
     vars: "--blob-1:rgba(232,137,74,.32);--blob-2:rgba(96,165,250,.26);--blob-3:rgba(52,211,153,.20);--blob-4:rgba(167,139,250,.14);--blob-base-1:#1B1730;--blob-base-2:#100E18;--blob-base-3:#0C0C12",
   },
   "blob:aurora": {
@@ -446,7 +451,7 @@ function applyBgLayer(preset, maskPct, brightnessPct) {
   el.style.backgroundImage = "";
   el.style.filter = "";
   if (preset && preset.startsWith("blob:")) {
-    const theme = BLOB_THEMES[preset] || BLOB_THEMES["blob:classic"];
+    const theme = BLOB_THEMES[preset] || BLOB_THEMES["blob:brand"];
     el.hidden = false;
     el.classList.add("bg-blob");          // 出厂光斑背景（同一渲染换配色变量）
     for (const decl of theme.vars.split(";")) {
@@ -507,7 +512,7 @@ function compressImage(file) {
 }
 
 /* 外观面板状态：预览先行，点「保存外观」才落服务端 */
-const appearanceState = { color: "", bg: "blob:classic", mask: 35, brightness: 100, wired: false, loaded: false };
+const appearanceState = { color: "", bg: "blob:brand", mask: 35, brightness: 100, wired: false, loaded: false };
 
 function renderThemeSwatches() {
   const box = $("#theme-swatches");

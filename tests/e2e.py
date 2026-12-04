@@ -300,7 +300,7 @@ def t_appearance_api(page):
     assert r.ok, f"合法色值应 200：{r.status} {r.text()}"
     s = page.request.get(f"{BASE}/api/appearance").json()
     assert s["theme_color"] == "#7C4FE0"
-    assert s["bg_preset"] == "blob:classic", f"缺省背景应为光斑原版：{s['bg_preset']}"
+    assert s["bg_preset"] == "blob:brand", f"缺省背景应为品牌光斑：{s['bg_preset']}"
     assert s["blob_brightness"] == "100", f"缺省光斑亮度应为 100：{s}"
     r = page.request.put(f"{BASE}/api/appearance", data={"theme_color": "red"})
     assert r.status == 400, "非法色值应 400"
@@ -314,8 +314,8 @@ def t_appearance_api(page):
         "旧 preset:aurora 应迁移为 blob:aurora"
     r = page.request.put(f"{BASE}/api/appearance", data={"bg_preset": "preset:xyz"})
     assert r.ok, "未知旧值应防御性回落而非拒绝"
-    assert page.request.get(f"{BASE}/api/appearance").json()["bg_preset"] == "blob:classic", \
-        "未知旧值应回落光斑原版"
+    assert page.request.get(f"{BASE}/api/appearance").json()["bg_preset"] == "blob:brand", \
+        "未知旧值应回落品牌光斑"
     r = page.request.put(f"{BASE}/api/appearance", data={"blob_brightness": "150"})
     assert r.status == 400, "光斑亮度超上限应 400"
     r = page.request.put(f"{BASE}/api/appearance", data={"blob_brightness": "80"})
@@ -330,7 +330,7 @@ def t_appearance_api(page):
     img = page.request.get(f"{BASE}/api/bg-image/main")
     assert img.status == 200 and img.headers["content-type"] == "image/jpeg"
     r = page.request.put(f"{BASE}/api/appearance",
-                         data={"bg_preset": "blob:classic", "theme_color": "",
+                         data={"bg_preset": "blob:brand", "theme_color": "",
                                "blob_brightness": "100"})
     assert r.ok, "恢复默认外观应 200"
 
@@ -339,11 +339,17 @@ def t_appearance_api(page):
 def t_appearance_ui(page):
     page.click('.nav-btn[data-view="settings"]')
     expect(page.locator("#theme-swatches .sw")).to_have_count(5)
-    # 预设行：6 光斑变体 + 无背景 = 7 个缩略
-    expect(page.locator("#bg-presets .preset-swatch")).to_have_count(7)
-    # 缺省光斑：滑块语义 = 光斑亮度
+    # 预设行：品牌 + 原版 + 4 配色光斑 + 无背景 = 8 个缩略
+    expect(page.locator("#bg-presets .preset-swatch")).to_have_count(8)
+    # 缺省品牌光斑：滑块语义 = 光斑亮度；默认主题色 = logo 紫
     assert page.locator("#lbl-bg-slider").text_content() == "光斑亮度"
     assert page.evaluate("document.querySelector('#bg-mask').min") == "60"
+    accent0 = page.evaluate(
+        "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
+    assert accent0.upper() == "#7C4FE0", f"缺省主题色应为品牌紫：{accent0}"
+    assert page.evaluate(
+        "document.querySelector('#bg-presets [data-key=\"blob:brand\"]').classList.contains('on')"), \
+        "缺省应选中品牌光斑"
     # 点松林光斑 → 配套主题色 #3FBFA8 自动带出，滑块仍是光斑亮度（同为光斑方案）
     page.click('#bg-presets [data-key="blob:pine"]')
     accent = page.evaluate(
@@ -355,11 +361,15 @@ def t_appearance_ui(page):
     assert blob_on, "松林光斑应复用同一光斑渲染层"
     filter_val = page.evaluate("document.querySelector('#bg-layer').style.filter")
     assert "brightness" in filter_val, f"亮度应生效：{filter_val}"
-    # 回到原版 → 主题色回默认
+    # 原版 → 配套暖橙；回品牌 → logo 紫
     page.click('#bg-presets [data-key="blob:classic"]')
     accent = page.evaluate(
         "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
-    assert accent.upper() == "#F6921F", f"原版应配默认橙：{accent}"
+    assert accent.upper() == "#F6921F", f"原版应配暖橙：{accent}"
+    page.click('#bg-presets [data-key="blob:brand"]')
+    accent = page.evaluate(
+        "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()")
+    assert accent.upper() == "#7C4FE0", f"品牌档应配 logo 紫：{accent}"
     assert page.evaluate("!document.querySelector('#bg-layer').hidden")
     page.click("#appearance-save")
     expect(page.locator("#appearance-msg")).to_contain_text("已保存")
