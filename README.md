@@ -1,5 +1,6 @@
 # Cuniculus — frp 穿透管理面板
 
+A web panel for frp. Build tunnels from templates, generate config, reload without SSH.
 给自己造的「私人樱花」：单用户 frp 管理面板，跑在 NAS，管同机的 frpc，
 穿透走自备 VPS 上的 frps。为 MC 联机、NAS web 服务、内网设备远程访问而生。
 
